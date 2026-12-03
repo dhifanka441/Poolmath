@@ -38,12 +38,9 @@ Earn), **Trading & Financial Markets with CoinGecko Data** track.
 ## What makes this different
 
 - **PoolMath tests LP positions. It is not a price-move
-  explainer** — for *why* a token moved, see **[MoveScope](https://dhifanka441.github.io/movescope/site/)**, a
-  separate project by the same author in the AI Agents track.
-  Different question (a pool pair plus a position size, not a
-  token mint), different math (constant-product impermanent loss
-  and fee scenarios, not SOL-beta/residual attribution), different
-  track.
+  explainer.** Different question (a pool pair plus a position
+  size, not a token mint), different math (constant-product
+  impermanent loss and fee scenarios, not price attribution).
 - Solana LP explorers (e.g. BaniPool) read **actual on-chain fee
   accumulators** and centre on explorer features and forward APR
   estimates. PoolMath does neither: it is a standalone
