@@ -559,15 +559,6 @@
         </div>
       </div>
       <p class="tool-status" id="tool-status"></p>
-      <details class="keybox">
-        <summary>Have a CoinGecko API key? Paste it for direct pool lookups (optional)</summary>
-        <div class="krow">
-          <input type="text" id="key-input" spellcheck="false" autocomplete="off" placeholder="CoinGecko API key (Pro / Analyst)">
-          <button type="button" id="key-save">Save key</button>
-          <button type="button" id="key-clear">Remove</button>
-        </div>
-        <p>Stored only in this browser (localStorage) and sent only to CoinGecko. With a key, any pool or mint resolves directly through CoinGecko's per-address endpoints; without one, resolution uses the keyless lists and the disclosed GeckoTerminal fallback — the report's coverage note always says which route served it.</p>
-      </details>
     </form>
   </section>
 
@@ -602,14 +593,14 @@
     <p class="site-sec-sub">Every call the backtest actually makes — nothing else is fetched, and every figure in the report cites its source. The Python engine in the repo is the reference implementation; this page runs its JavaScript twin in your browser, with the same constant-product method, the same three labelled fee scenarios, and the same declared limits.</p>
     <div class="runson">
 <div class="runrow"><code>GET /onchain/networks/solana/trending_pools · new_pools</code><span>The pool picker and keyless pool discovery (CoinGecko lists).</span></div>
-<div class="runrow"><code>GET /onchain/networks/solana/pools/{id}</code><span>Per-pool lookup by address (CoinGecko, with API key).</span></div>
-<div class="runrow"><code>GET /onchain/networks/solana/tokens/{mint}/pools</code><span>A mint's pools; the reference pool is the largest by reserve (CoinGecko, with API key).</span></div>
+<div class="runrow"><code>GET /onchain/networks/solana/pools/{id}</code><span>Per-pool lookup by address (CoinGecko — command-line engine route, key via .env; see README).</span></div>
+<div class="runrow"><code>GET /onchain/networks/solana/tokens/{mint}/pools</code><span>A mint's pools; the reference pool is the largest by reserve (CoinGecko — command-line engine route, key via .env; see README).</span></div>
 <div class="runrow"><code>GeckoTerminal public API</code><span>Keyless fallback for pool lists and per-pool / per-mint lookups — CoinGecko's onchain data product, same pool shapes, always disclosed in the report's coverage note. From a browser this is the usual keyless route, because CoinGecko's onchain endpoints decline keyless browser calls.</span></div>
 <div class="runrow"><code>GET /coins/markets</code><span>SOL % change over 1h / 24h — the quote side when the quote token is wrapped SOL.</span></div>
 <div class="runrow"><code>GET /coins/solana/market_chart</code><span>Fallback for SOL's 6h change, derived from the fetched price series and declared in the report.</span></div>
 <div class="runrow"><code>Solana JSON-RPC</code><span>Mint authority, freeze authority and supply for the pool's base token; holder concentration best-effort. Browsers read through a CORS-open public RPC first — Solana's canonical public RPC refuses browser Origin headers — and the sources table names the endpoint that answered.</span></div>
     </div>
-    <div class="keynote"><b>Keyless by default.</b> Without a key, pools resolve through the lists or the disclosed GeckoTerminal fallback. The Analyst key unlocks per-pool and per-mint lookups directly, and OHLCV data — the price path inside a window, which keyless endpoints cannot observe and which every report declares as not modelled.</div>
+    <div class="keynote"><b>Keyless in the browser.</b> This page never asks for a key: pools resolve through the lists or the disclosed GeckoTerminal fallback. The command-line engine in the repo (see README) can use a CoinGecko key from its .env file for direct per-pool and per-mint lookups, and for OHLCV data — the price path inside a window, which keyless endpoints cannot observe and which every report declares as not modelled.</div>
   </section>
 
   <footer class="site-foot">
@@ -624,7 +615,6 @@
    same declared limits. The Python engine is the reference
    implementation. */
 const CG_PUBLIC = "https://api.coingecko.com/api/v3";
-const CG_PRO = "https://pro-api.coingecko.com/api/v3";
 const GT_BASE = "https://api.geckoterminal.com/api/v2";
 const RPC_ENDPOINTS = [
   "https://solana-rpc.publicnode.com",
@@ -653,7 +643,7 @@ const METHOD = [
   "Verdict per window: LP end incl. mid-scenario fees vs simply holding the same two tokens, in USD and %.",
 ];
 
-const S = {sources: [], key: ""};
+const S = {sources: []};
 class CGError extends Error { constructor(status, url, body) { super("HTTP " + status + " for " + url + ": " + String(body).slice(0, 200)); this.status = status; this.url = url; } }
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const nowISO = () => new Date().toISOString().replace(/\.\d+Z$/, "Z");
@@ -684,10 +674,6 @@ async function jget(url, kind, headers) {
 }
 async function cg(path, params) {
   const qs = params ? "?" + new URLSearchParams(params).toString() : "";
-  if (S.key) {
-    try { return await jget(CG_PRO + path + qs, "coingecko_api", {"x-cg-pro-api-key": S.key}); }
-    catch (e) { /* fall through to the keyless public route */ }
-  }
   return await jget(CG_PUBLIC + path + qs, "coingecko_api");
 }
 const gt = (path, params) => jget(GT_BASE + path + (params ? "?" + new URLSearchParams(params).toString() : ""), "geckoterminal_public");
@@ -806,16 +792,6 @@ async function solPctSeries(poolsSeen) {
 }
 
 async function resolveTarget(target) {
-  if (S.key) {
-    try {
-      const raw = (await cg("/onchain/networks/solana/pools/" + target)).data;
-      if (raw) return [normalizePool(raw), "CoinGecko per-pool endpoint (API key).", "CoinGecko API"];
-    } catch (e) {}
-    try {
-      const pools = (await cg("/onchain/networks/solana/tokens/" + target + "/pools")).data.map(normalizePool);
-      if (pools.length) return [largestPool(pools), "CoinGecko per-token pools endpoint (API key); reference pool = largest by reserve.", "CoinGecko API"];
-    } catch (e) {}
-  }
   const {trending, fresh} = await fetchLists();
   const listed = trending.concat(fresh);
   for (const p of listed) {
@@ -831,7 +807,7 @@ async function resolveTarget(target) {
     const pools = (await gt("/networks/solana/tokens/" + target + "/pools")).data.map(normalizePool);
     if (pools.length) return [largestPool(pools), "Keyless mode: mint not present in CoinGecko's trending/new pool lists, so its pools came from the GeckoTerminal public API (CoinGecko's onchain data product); reference pool = largest by reserve.", "GeckoTerminal public API"];
   } catch (e) {}
-  throw new Error("Could not resolve " + target + " as a Solana pool address or token mint from CoinGecko (keyless lists) or the GeckoTerminal public API. With a CoinGecko API key, per-address lookups cover any pool.");
+  throw new Error("Could not resolve " + target + " as a Solana pool address or token mint from CoinGecko (keyless lists) or the GeckoTerminal public API. The command-line engine in this repo (see README) covers any pool directly when a key is set in its .env file.");
 }
 
 /* ---- backtest (mirrors analyze.py) ---- */
@@ -1319,15 +1295,6 @@ async function buildBoard(trending, origin, size) {
 }
 function validAddr(m) { return /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(m); }
 document.addEventListener("DOMContentLoaded", async () => {
-  const params = new URLSearchParams(location.search);
-  S.key = params.get("key") || localStorage.getItem("cg_api_key") || "";
-  if (S.key) $("key-input").value = S.key;
-  $("key-save").addEventListener("click", () => {
-    S.key = $("key-input").value.trim();
-    if (S.key) localStorage.setItem("cg_api_key", S.key); else localStorage.removeItem("cg_api_key");
-    setStatus(S.key ? "API key saved in this browser. Run a backtest to use it." : "API key removed.");
-  });
-  $("key-clear").addEventListener("click", () => { S.key = ""; $("key-input").value = ""; localStorage.removeItem("cg_api_key"); setStatus("API key removed."); });
   $("tool-form").addEventListener("submit", ev => {
     ev.preventDefault();
     const size = parseFloat($("size-input").value);
