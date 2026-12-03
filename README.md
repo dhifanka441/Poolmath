@@ -35,6 +35,26 @@ declares its pair-ratio proxy on the page — read the flags.)
 Built for the **Long Tail hackathon** (CoinGecko API × Superteam
 Earn), **Trading & Financial Markets with CoinGecko Data** track.
 
+## Screenshots
+
+![PoolMath hero with the live worked example](samples/shots/poolmath-hero-enriched.png)
+
+*The live demo's hero, with a worked example computed in the browser:
+a $10,000 SOL/USDC position over 24h — LP ends $9,671.89 vs $9,529.00
+holding, "LP beats holding".*
+
+![Full PoolMath report for a $10,000 position](samples/shots/poolmath-full-enriched.png)
+
+*The full report page for a $10,000 position: verdict per window with
+LP-end vs hold-end balances, the impermanent-loss table, fee
+scenarios, risk flags and the declared methodology.*
+
+![Trending-pools comparison board](samples/shots/poolmath-board-enriched.png)
+
+*The comparison board: the same h24 test run across the top trending
+Solana pools at the same $10,000 size — LP end vs hold end and a
+verdict per pool.*
+
 ## What makes this different
 
 - **PoolMath tests LP positions. It is not a price-move
