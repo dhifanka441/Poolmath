@@ -1,0 +1,1416 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PoolMath — LP reality check for Solana pools</title>
+<meta name="description" content="PoolMath backtests a hypothetical LP position in a Solana pool — fees vs impermanent loss vs holding — live in your browser, with every assumption declared.">
+<style>
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: #f1ede1; color: #131a24;
+    font-family: "Inter", "SF Pro Text", -apple-system, "Segoe UI", Roboto,
+    "Noto Sans", "Helvetica Neue", Arial, sans-serif;
+    font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; }
+  .site-wrap { max-width: 1060px; margin: 0 auto; padding: 0 24px; }
+  .site-head { display: flex; justify-content: space-between; align-items: center;
+    gap: 16px; padding: 18px 0 16px; border-bottom: 1px solid #ddd5c0; flex-wrap: wrap; }
+  .site-brand { font-size: .8rem; font-weight: 800; letter-spacing: .22em;
+    text-transform: uppercase; color: #131a24; text-decoration: none; }
+  .site-brand i { color: #0a6c5f; font-style: normal; }
+  .site-nav { display: flex; gap: 22px; flex-wrap: wrap; }
+  .site-nav a { color: #6f7785; text-decoration: none; font-size: .85rem; font-weight: 550; }
+  .site-nav a:hover { color: #0a6c5f; }
+  .contest-band { display: flex; justify-content: space-between; align-items: center;
+    gap: 8px 22px; flex-wrap: wrap; margin: 16px 0 0; padding: 11px 20px;
+    background: #131a24; color: #f1ede1; border-radius: 999px;
+    font-size: .86rem; font-weight: 600; text-decoration: none; line-height: 1.45; }
+  .contest-band:hover { background: #0a6c5f; }
+  .contest-band .cb-what b { color: #fff; font-weight: 800; }
+  .contest-band .cb-link { color: #bcdcd5; font-weight: 700; white-space: nowrap; }
+  .site-hero { position: relative; margin: 26px 0 0; padding: 46px 46px 38px;
+    border: 1px solid #ddd5c0; border-radius: 28px; overflow: hidden;
+    background:
+      radial-gradient(720px 340px at 88% -60px, rgba(10,108,95,.20), rgba(10,108,95,0) 62%),
+      radial-gradient(560px 300px at -80px 108%, rgba(180,83,9,.10), rgba(180,83,9,0) 60%),
+      linear-gradient(158deg, #fffdf7 0%, #f4f1e4 52%, #e7efe4 100%);
+    box-shadow: 0 2px 6px rgba(60,50,20,.05), 0 30px 70px -30px rgba(60,50,20,.28); }
+  .site-hero::before { content: ""; position: absolute; inset: 0; pointer-events: none;
+    background-image: radial-gradient(rgba(10,108,95,.14) 1px, transparent 1.4px);
+    background-size: 22px 22px;
+    -webkit-mask-image: linear-gradient(115deg, transparent 44%, #000 76%, transparent 98%);
+            mask-image: linear-gradient(115deg, transparent 44%, #000 76%, transparent 98%); }
+  .site-hero > * { position: relative; }
+  .hero-grid { display: grid; grid-template-columns: 1.04fr .96fr;
+    gap: 28px 46px; align-items: start; }
+  .site-kicker { font-size: .72rem; font-weight: 750; letter-spacing: .18em;
+    text-transform: uppercase; color: #0a6c5f; margin: 0 0 18px; }
+  .site-h1 { font-size: clamp(2.4rem, 6vw, 4rem); font-weight: 800;
+    letter-spacing: -.03em; line-height: 1.04; margin: 0 0 20px;  }
+  .site-h1 .acc { color: #0a6c5f; }
+  .site-lede { font-size: 1.13rem; line-height: 1.6; color: #6f7785; margin: 0 0 34px; max-width: 44em; }
+  .hero-points { list-style: none; margin: 0 0 24px; padding: 0; display: grid; gap: 9px; }
+  .hero-points li { display: flex; gap: 10px; font-size: .95rem; font-weight: 600;
+    color: #3d4654; line-height: 1.45; }
+  .hero-points .tick { flex: none; width: 20px; height: 20px; border-radius: 999px;
+    background: #0a6c5f; color: #fff; font-size: .72rem; font-weight: 800;
+    display: inline-flex; align-items: center; justify-content: center; margin-top: 1px; }
+  /* hero worked-example card: the live showcase result as the hero
+     contrast (Haircut-style), synced with every rendered report */
+  .hx { background: #fffefb; border: 1px solid #ddd5c0; border-radius: 20px;
+    padding: 22px 24px 18px;
+    box-shadow: 0 18px 44px -18px rgba(31,52,44,.35), 0 2px 6px rgba(60,50,20,.06); }
+  .hx-top { display: flex; justify-content: space-between; align-items: flex-start;
+    gap: 10px; margin-bottom: 2px; }
+  .hx-pill { flex: none; font-size: .68rem; font-weight: 800; letter-spacing: .13em;
+    text-transform: uppercase; color: #0a6c5f; background: #e9f4f1;
+    border: 1px solid #bcdcd5; border-radius: 999px; padding: 4px 11px; }
+  .hx-pool { font-size: .9rem; font-weight: 700; color: #131a24; text-align: right; line-height: 1.35; }
+  .hx-pool span { display: block; color: #6f7785; font-weight: 550; font-size: .78rem; }
+  .hx-in { display: flex; justify-content: space-between; align-items: baseline;
+    gap: 12px; padding: 13px 0 1px; }
+  .hx-in .lab, .hx-rowlab { font-size: .7rem; font-weight: 700; letter-spacing: .12em;
+    text-transform: uppercase; color: #6f7785; }
+  .hx-in .amt { font-size: 1.02rem; font-weight: 700; }
+  .hx-row { margin-top: 14px; }
+  .hx-rowhead { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+  .hx-val { font-size: clamp(1.7rem, 3.4vw, 2.15rem); font-weight: 820;
+    letter-spacing: -.025em; line-height: 1.05; color: #131a24; }
+  .hx-val.lp { color: #0a6c5f; }
+  .hx-track { height: 16px; background: #efeade; border-radius: 999px;
+    overflow: hidden; margin-top: 7px; }
+  .hx-fill { height: 100%; width: 0; border-radius: 999px;
+    background: linear-gradient(90deg, #0a6c5f, #12a189);
+    transition: width 1s cubic-bezier(.22,.8,.24,1); }
+  .hx-fill.hold { background: linear-gradient(90deg, #a8a08c, #c2bba6); }
+  .hx-delta { display: flex; align-items: center; gap: 8px 10px; flex-wrap: wrap;
+    margin-top: 17px; border-top: 1px solid #e5e0d4; padding-top: 14px;
+    font-size: .95rem; color: #3d4654; line-height: 1.5; }
+  .hx-delta b { font-size: 1.3rem; letter-spacing: -.01em; }
+  .hx-delta .delta-pos { color: #166534; }
+  .hx-delta .delta-neg { color: #b3402e; }
+  .hx .chip { display: inline-block; padding: 3px 10px; border-radius: 999px;
+    font-size: .76rem; font-weight: 650; line-height: 1.45; white-space: nowrap; }
+  .hx .chip-good { background: #e2f2e6; color: #166534; }
+  .hx .chip-bad { background: #f7ecd2; color: #8a5a0b; }
+  .hx-foot { margin: 11px 0 0; font-size: .8rem; color: #6f7785; line-height: 1.55; }
+  .hx .pulse { animation: hxpulse 1.3s ease-in-out infinite; }
+  @keyframes hxpulse { 0%, 100% { opacity: .45; } 50% { opacity: 1; } }
+  .site-note { font-size: .82rem; color: #6f7785; line-height: 1.6; margin: 12px 0 0; max-width: 46em; }
+  .site-sec { padding: 56px 0 0; }
+  .site-sec-h { font-size: .78rem; font-weight: 750; letter-spacing: .17em;
+    text-transform: uppercase; color: #6f7785; margin: 0 0 8px; }
+  .site-sec-sub { font-size: 1.02rem; color: #6f7785; line-height: 1.6; margin: 0 0 22px; max-width: 44em; }
+  .rs { border: 1px solid #ddd5c0; border-radius: 20px; overflow: hidden; }
+  .steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 0;
+    border-top: 1px solid #ddd5c0; }
+  .step { padding: 22px 22px 6px 0; }
+  .step + .step { border-left: 1px solid #ddd5c0; padding-left: 22px; }
+  .step .no { font-size: 2rem; font-weight: 800; letter-spacing: -.02em; color: #0a6c5f; line-height: 1; }
+  .step h3 { font-size: 1rem; font-weight: 700; margin: 12px 0 7px; letter-spacing: -.01em; }
+  .step p { font-size: .9rem; line-height: 1.6; color: #6f7785; margin: 0 0 16px; }
+  .runson { border-top: 1px solid #ddd5c0; }
+  .runrow { display: grid; grid-template-columns: 300px 1fr; gap: 8px 30px;
+    padding: 13px 0; border-bottom: 1px solid #ddd5c0; }
+  .runrow code { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    font-size: .8rem; color: #131a24; word-break: break-all; }
+  .runrow span { font-size: .9rem; color: #6f7785; line-height: 1.55; }
+  .keynote { margin: 22px 0 0; border: 1px solid #ddd5c0; border-radius: 14px;
+    padding: 18px 22px; font-size: .92rem; line-height: 1.65; color: #6f7785; }
+  .keynote b { color: #131a24; }
+  .site-foot { margin: 72px 0 0; border-top: 1px solid #ddd5c0; padding: 22px 0 40px;
+    display: flex; justify-content: space-between; gap: 12px 30px; flex-wrap: wrap;
+    font-size: .83rem; color: #6f7785; }
+  .site-foot a { color: #6f7785; }
+  @media (max-width: 720px) {
+    .runrow { grid-template-columns: 1fr; }
+    .step + .step { border-left: none; padding-left: 0; }
+    .site-hero { padding: 30px 20px 26px; border-radius: 22px; margin-top: 18px; }
+  }
+
+/* ---- embedded report (the project's own redesigned report design) ---- */
+:root {
+    --paper: #faf9f6;
+    --ink: #131a24;
+    --body: #3d4654;
+    --muted: #6f7785;
+    --line: #e5e0d4;
+    --line-strong: #c8c1ae;
+    --accent: #0a6c5f;
+    --good: #166534;
+    --good-bg: #e2f2e6;
+    --bad: #8a5a0b;
+    --bad-bg: #f7ecd2;
+    --il: #b45309;
+  }
+.rs, .rs * { box-sizing: border-box; }
+.rs { background: var(--paper); color: var(--ink);
+    font-family: "Inter", "SF Pro Text", -apple-system,
+    "Segoe UI", Roboto, "Noto Sans", "Helvetica Neue", Arial,
+    sans-serif; margin: 0; padding: 44px 24px 72px;
+    font-variant-numeric: tabular-nums; line-height: 1.55;
+    -webkit-font-smoothing: antialiased; }
+.rs main { max-width: 940px; margin: 0 auto; }
+.rs .brandbar { display: flex; justify-content: space-between;
+    align-items: baseline; gap: 16px; padding-bottom: 12px;
+    border-bottom: 1px solid var(--line-strong); }
+.rs .brand { font-size: .78rem; font-weight: 800;
+    letter-spacing: .22em; text-transform: uppercase; }
+.rs .brand i { color: var(--accent); font-style: normal; }
+.rs .brand-meta { color: var(--muted); font-size: .78rem;
+    letter-spacing: .04em; white-space: nowrap; }
+.rs .lede { font-size: 1.92rem; font-weight: 680; letter-spacing: -.021em;
+    line-height: 1.24; margin: 30px 0 14px; max-width: 24em; }
+.rs .sub { color: var(--muted); font-size: .88rem; line-height: 1.65; }
+.rs .sub b { color: var(--body); font-weight: 600; }
+.rs code { font-size: .84em; color: var(--body);
+    font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    word-break: break-all; }
+.rs h2 { font-size: .8rem; font-weight: 700; letter-spacing: .15em;
+    text-transform: uppercase; color: var(--ink);
+    margin: 48px 0 6px; }
+.rs h2 .h2-note { display: block; margin-top: 6px; font-size: .9rem;
+    font-weight: 400; letter-spacing: 0; text-transform: none;
+    color: var(--muted); line-height: 1.55; }
+.rs .vband { display: grid; grid-template-columns: 1fr 1fr 1.35fr;
+    border-top: 2px solid var(--ink); border-bottom: 1px solid var(--line);
+    margin: 26px 0 4px; }
+.rs .vband .vcell { padding: 18px 20px 16px 0; }
+.rs .vband .vcell + .vcell { border-left: 1px solid var(--line);
+    padding-left: 20px; }
+.rs .vband .lab { display: block; color: var(--muted);
+    font-size: .7rem; font-weight: 650; text-transform: uppercase;
+    letter-spacing: .11em; margin-bottom: 7px; }
+.rs .vband b { font-size: 1.55rem; font-weight: 700;
+    letter-spacing: -.015em; font-variant-numeric: tabular-nums; }
+.rs .vband .vhero b { font-size: 2.05rem; font-weight: 800;
+    letter-spacing: -.02em; }
+.rs .delta-pos { color: var(--good); }
+.rs .delta-neg { color: #b3402e; }
+.rs .vband .vpct { color: var(--muted); font-size: .88rem;
+    margin-left: 8px; }
+.rs .vband .chip { margin-left: 10px; vertical-align: 4px; }
+.rs .band { display: grid; grid-template-columns: repeat(4, 1fr);
+    border-bottom: 1px solid var(--line); }
+.rs .band .stat { padding: 15px 18px 14px 0; }
+.rs .band .stat + .stat { border-left: 1px solid var(--line);
+    padding-left: 18px; }
+.rs .band b { display: block; font-size: 1.18rem; font-weight: 680;
+    margin-top: 5px; letter-spacing: -.01em;
+    font-variant-numeric: tabular-nums; }
+.rs .band .lab { color: var(--muted); font-size: .7rem; font-weight: 650;
+    text-transform: uppercase; letter-spacing: .11em; }
+.rs table.big { border-collapse: collapse; width: 100%;
+    font-size: .93rem; font-variant-numeric: tabular-nums; }
+.rs table.big th, .rs table.big td { border: 0;
+    border-bottom: 1px solid var(--line); padding: 11px 10px;
+    text-align: right; vertical-align: top; }
+.rs table.big th { color: var(--muted); font-weight: 650;
+    font-size: .7rem; text-transform: uppercase;
+    letter-spacing: .11em; border-bottom: 1px solid var(--line-strong);
+    white-space: nowrap; padding-top: 14px; }
+.rs table.big td:first-child, .rs table.big th:first-child {
+    text-align: left; padding-left: 0; }
+.rs table.big td:last-child, .rs table.big th:last-child {
+    padding-right: 0; }
+.rs td.win { font-weight: 700; color: var(--ink); }
+.rs .vs-usd { display: block; font-size: 1.16rem; font-weight: 750;
+    letter-spacing: -.01em; line-height: 1.25; }
+.rs td.good .vs-usd { color: var(--good); }
+.rs td.bad .vs-usd { color: #b3402e; }
+.rs .vs-pct { color: var(--muted); font-size: .84rem; }
+.rs table.big tr.summary-row td { border-top: 2px solid var(--ink);
+    border-bottom: 0; padding-top: 14px; }
+.rs table.big tr.summary-row .vs-usd { font-size: 1.3rem; }
+.rs td.il { color: var(--il); font-weight: 700; }
+.rs td.mid { font-weight: 600; }
+.rs td.na { color: var(--muted); text-align: left; }
+.rs .chip { display: inline-block; padding: 3px 10px;
+    border-radius: 999px; font-size: .76rem; font-weight: 650;
+    line-height: 1.45; white-space: nowrap; }
+.rs .chip-good { background: var(--good-bg); color: var(--good); }
+.rs .chip-bad { background: var(--bad-bg); color: var(--bad); }
+.rs .note { padding: 18px 0 14px; border-top: 1px solid var(--line); }
+.rs .note-head { display: flex; align-items: center; gap: 12px;
+    margin-bottom: 7px; }
+.rs .note h3 { margin: 0; font-size: 1rem; font-weight: 650; }
+.rs .tag { flex: none; font-size: .66rem; font-weight: 750;
+    letter-spacing: .13em; text-transform: uppercase;
+    padding: 3px 8px; border-radius: 5px; color: var(--muted);
+    border: 1px solid var(--line-strong); }
+.rs .kind-flag .tag { color: var(--bad); border-color: #e3cf9e;
+    background: #fdf6e0; }
+.rs .kind-caveat .tag { color: var(--il); border-color: #ecc9a3;
+    background: #fdf1e2; }
+.rs .kind-onchain .tag { color: var(--accent); border-color: #bcdcd5;
+    background: #e9f4f1; }
+.rs .note p { margin: 0 0 10px; line-height: 1.62; color: var(--body);
+    font-size: .95rem; max-width: 62em; }
+.rs .notmodel { background: #fdf6e0; border: 1px solid #ecdcab;
+    border-radius: 12px; padding: 6px 24px 14px; margin: 36px 0 0; }
+.rs .notmodel h2 { color: var(--bad); }
+.rs .notmodel ul { color: #57430d; }
+.rs table.ev, .rs table.src { border-collapse: collapse; width: 100%;
+    font-size: .87rem; font-variant-numeric: tabular-nums; }
+.rs table.ev td, .rs table.src td { border: 0;
+    border-top: 1px solid var(--line); padding: 7px 8px;
+    vertical-align: top; line-height: 1.5; }
+.rs table.ev td:first-child { color: var(--muted); width: 42%;
+    padding-left: 0; }
+.rs table.ev td:last-child, .rs table.src td:last-child {
+    padding-right: 0; }
+.rs table.src td:first-child { color: var(--muted); padding-left: 0;
+    white-space: nowrap; }
+.rs td.url { word-break: break-all; color: var(--accent);
+    font-size: .8rem; }
+.rs ul { line-height: 1.65; color: var(--body); padding-left: 1.2rem;
+    margin: 8px 0; }
+.rs li { margin: 5px 0; }
+.rs ul.steps { list-style: none; padding-left: 0; margin: 4px 0; }
+.rs ul.steps li { display: flex; gap: 18px; align-items: baseline;
+    padding: 12px 0; margin: 0; border-top: 1px solid var(--line); }
+.rs ul.steps li:first-child { border-top: 0; }
+.rs .step-no { flex: none; width: 2.2em; font-size: 1.3rem;
+    font-weight: 800; letter-spacing: -.01em; color: var(--accent);
+    font-variant-numeric: tabular-nums; line-height: 1; }
+.rs .step-tx { line-height: 1.6; }
+.rs footer { margin-top: 48px; color: var(--muted); font-size: .85rem;
+    border-top: 1px solid var(--line-strong); padding-top: 16px;
+    line-height: 1.65; }
+.rs a { color: var(--accent); }
+@media (max-width: 720px) {
+.rs { padding: 28px 15px 52px; }
+.rs .lede { font-size: 1.5rem; }
+.rs .vband { grid-template-columns: 1fr 1fr; }
+.rs .vband .vhero { grid-column: 1 / -1; border-left: 0;
+      padding-left: 0; border-top: 1px solid var(--line); }
+.rs .band { grid-template-columns: repeat(2, 1fr); }
+.rs .band .stat:nth-child(odd) { border-left: 0; padding-left: 0; }
+.rs .brand-meta { display: none; }
+}
+
+
+/* ---- live tool (added in the interactive rebuild) ---- */
+  .tool { margin: 34px 0 6px; border: 1px solid #ddd5c0; border-radius: 20px;
+    background: #fffdf7; padding: 26px 28px 22px;
+    box-shadow: 0 2px 6px rgba(60,50,20,.05), 0 24px 60px -24px rgba(60,50,20,.22); }
+  .tool label.lab { display: block; font-size: .7rem; font-weight: 750;
+    letter-spacing: .14em; text-transform: uppercase; color: #0a6c5f; margin-bottom: 10px; }
+  .tool-row { display: flex; gap: 10px; flex-wrap: wrap; }
+  .tool-row input[type=text] { flex: 1 1 300px; font: inherit; padding: 13px 15px;
+    border: 1px solid #ddd5c0; border-radius: 12px; background: #faf9f6; color: #131a24;
+    min-width: 0; font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: .9rem; }
+  .tool-row input[type=text]:focus, .tool-row select:focus, .tool-row input[type=number]:focus { outline: 2px solid #0a6c5f; outline-offset: 1px; }
+  .tool-row select { flex: 1 1 300px; font: inherit; font-size: .95rem; padding: 13px 15px;
+    border: 1px solid #ddd5c0; border-radius: 12px; background: #faf9f6; color: #131a24; min-width: 0; }
+  .tool-row input[type=number] { width: 150px; font: inherit; padding: 13px 15px;
+    border: 1px solid #ddd5c0; border-radius: 12px; background: #faf9f6; color: #131a24; }
+  .tool-row button.go { font: inherit; font-weight: 700; font-size: 1rem; cursor: pointer;
+    background: #0a6c5f; color: #fff; border: 0; border-radius: 12px; padding: 13px 26px; }
+  .tool-row button.go:hover { background: #085548; }
+  .tool-row button.go:disabled { opacity: .55; cursor: wait; }
+  .tool-grid { display: grid; grid-template-columns: 1fr; gap: 16px; }
+  .tool-status { margin: 14px 0 0; font-size: .9rem; color: #6f7785; min-height: 1.2em; line-height: 1.55; }
+  .tool-status.err { color: #b3402e; }
+  .keybox { margin-top: 16px; font-size: .85rem; color: #6f7785; }
+  .keybox summary { cursor: pointer; font-weight: 600; color: #0a6c5f; }
+  .keybox .krow { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+  .keybox input { flex: 1 1 260px; font: inherit; font-size: .85rem; padding: 9px 12px;
+    border: 1px solid #ddd5c0; border-radius: 9px; min-width: 0; }
+  .keybox button { font: inherit; font-size: .85rem; font-weight: 650; cursor: pointer;
+    border: 1px solid #ddd5c0; background: #e9f4f1; color: #0a6c5f; border-radius: 9px; padding: 9px 16px; }
+  .keybox p { margin: 8px 0 0; line-height: 1.55; }
+  .live-lab { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; margin-bottom: 14px; }
+  .live-pill { display: inline-block; font-size: .76rem; font-weight: 700; color: #0a6c5f;
+    border: 1px solid #ddd5c0; border-radius: 999px; padding: 5px 13px; background: #fffdf7; }
+  .errbox { border: 1px solid #e0b7ae; background: #fdf3ef; border-radius: 16px;
+    padding: 22px 26px; color: #6d2d20; line-height: 1.6; font-size: .98rem; }
+  .errbox b { color: #b3402e; }
+  .errbox button { font: inherit; font-weight: 700; cursor: pointer; margin-top: 12px;
+    background: #b3402e; color: #fff; border: 0; border-radius: 10px; padding: 10px 22px; }
+  .loading { border: 1px solid #ddd5c0; border-radius: 16px; padding: 26px;
+    color: #6f7785; background: #fffdf7; font-size: .98rem; line-height: 1.6; }
+  @media (max-width: 720px) { .tool { padding: 20px 18px 16px; } }
+
+
+/* ---- live tool (added in the interactive rebuild) ---- */
+  .rs ul.steps { display: block; } /* report methodology list, not the site steps grid */
+  .tool { margin: 34px 0 6px; border: 1px solid #ddd5c0; border-radius: 20px;
+    background: #fffdf7; padding: 26px 28px 22px;
+    box-shadow: 0 2px 6px rgba(60,50,20,.05), 0 24px 60px -24px rgba(60,50,20,.22); }
+  .tool label.lab { display: block; font-size: .7rem; font-weight: 750;
+    letter-spacing: .14em; text-transform: uppercase; color: #0a6c5f; margin-bottom: 10px; }
+  .tool-row { display: flex; gap: 10px; flex-wrap: wrap; }
+  .tool-row input[type=text] { flex: 1 1 300px; font: inherit; padding: 13px 15px;
+    border: 1px solid #ddd5c0; border-radius: 12px; background: #faf9f6; color: #131a24;
+    min-width: 0; font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: .9rem; }
+  .tool-row input[type=text]:focus, .tool-row select:focus, .tool-row input[type=number]:focus { outline: 2px solid #0a6c5f; outline-offset: 1px; }
+  .tool-row select { flex: 1 1 300px; font: inherit; font-size: .95rem; padding: 13px 15px;
+    border: 1px solid #ddd5c0; border-radius: 12px; background: #faf9f6; color: #131a24; min-width: 0; }
+  .tool-row input[type=number] { width: 150px; font: inherit; padding: 13px 15px;
+    border: 1px solid #ddd5c0; border-radius: 12px; background: #faf9f6; color: #131a24; }
+  .tool-row button.go { font: inherit; font-weight: 700; font-size: 1rem; cursor: pointer;
+    background: #0a6c5f; color: #fff; border: 0; border-radius: 12px; padding: 13px 26px; }
+  .tool-row button.go:hover { background: #085548; }
+  .tool-row button.go:disabled { opacity: .55; cursor: wait; }
+  .tool-grid { display: grid; grid-template-columns: 1fr; gap: 16px; }
+  .tool-status { margin: 14px 0 0; font-size: .9rem; color: #6f7785; min-height: 1.2em; line-height: 1.55; }
+  .tool-status.err { color: #b3402e; }
+  .keybox { margin-top: 16px; font-size: .85rem; color: #6f7785; }
+  .keybox summary { cursor: pointer; font-weight: 600; color: #0a6c5f; }
+  .keybox .krow { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+  .keybox input { flex: 1 1 260px; font: inherit; font-size: .85rem; padding: 9px 12px;
+    border: 1px solid #ddd5c0; border-radius: 9px; min-width: 0; }
+  .keybox button { font: inherit; font-size: .85rem; font-weight: 650; cursor: pointer;
+    border: 1px solid #ddd5c0; background: #e9f4f1; color: #0a6c5f; border-radius: 9px; padding: 9px 16px; }
+  .keybox p { margin: 8px 0 0; line-height: 1.55; }
+  .live-lab { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; margin-bottom: 14px; }
+  .live-pill { display: inline-block; font-size: .76rem; font-weight: 700; color: #0a6c5f;
+    border: 1px solid #ddd5c0; border-radius: 999px; padding: 5px 13px; background: #fffdf7; }
+  .errbox { border: 1px solid #e0b7ae; background: #fdf3ef; border-radius: 16px;
+    padding: 22px 26px; color: #6d2d20; line-height: 1.6; font-size: .98rem; }
+  .errbox b { color: #b3402e; }
+  .errbox button { font: inherit; font-weight: 700; cursor: pointer; margin-top: 12px;
+    background: #b3402e; color: #fff; border: 0; border-radius: 10px; padding: 10px 22px; }
+  .loading { border: 1px solid #ddd5c0; border-radius: 16px; padding: 26px;
+    color: #6f7785; background: #fffdf7; font-size: .98rem; line-height: 1.6; }
+  @media (max-width: 720px) { .tool { padding: 20px 18px 16px; } }
+
+/* ---- differentiation pass: position-setup panel + balance bars ---- */
+  .seg-ctl { display: inline-flex; border: 1px solid #ddd5c0; border-radius: 999px;
+    overflow: hidden; background: #faf9f6; }
+  .seg-ctl button { font: inherit; font-size: .9rem; font-weight: 650; cursor: pointer;
+    background: transparent; color: #6f7785; border: 0; padding: 11px 18px; }
+  .seg-ctl button.on { background: #0a6c5f; color: #fff; }
+  .tool-row input.size-big { font-size: 1.3rem; font-weight: 750; width: 230px;
+    flex: none; padding: 12px 15px; }
+  .setup-tag { display: inline-block; font-size: .7rem; font-weight: 800;
+    letter-spacing: .16em; text-transform: uppercase; color: #fff;
+    background: #131a24; border-radius: 6px; padding: 4px 10px; margin-bottom: 18px; }
+  .sib-note { border-left: 3px solid #0a6c5f; padding-left: 14px; }
+  .rs .balbars { margin: 26px 0 6px; border-top: 2px solid var(--ink);
+    border-bottom: 1px solid var(--line); padding: 20px 0 16px; }
+  .rs .balbars .bb-cap { font-size: .7rem; font-weight: 700; letter-spacing: .13em;
+    text-transform: uppercase; color: var(--muted); margin-bottom: 12px; }
+  .rs .bb-row { display: grid; grid-template-columns: 118px 1fr 118px;
+    align-items: center; gap: 8px 16px; margin: 9px 0; }
+  .rs .bb-lab { font-size: .82rem; font-weight: 650; color: var(--body); }
+  .rs .bb-track { height: 30px; background: #efeade; border-radius: 7px; overflow: hidden; }
+  .rs .bb-fill { height: 100%; border-radius: 7px; background: var(--accent); min-width: 3px; }
+  .rs .bb-fill.hold { background: #a8a08c; }
+  .rs .bb-val { font-size: 1.12rem; font-weight: 780; letter-spacing: -.01em;
+    text-align: right; font-variant-numeric: tabular-nums; }
+  .rs .bb-delta { margin-top: 14px; font-size: 1.02rem; line-height: 1.55; color: var(--body); }
+  .rs .bb-delta b { font-size: 1.25rem; letter-spacing: -.01em; }
+  @media (max-width: 720px) {
+    .rs .bb-row { grid-template-columns: 86px 1fr 92px; }
+    .rs .bb-val { font-size: .98rem; }
+  }
+
+/* ---- trending-pools comparison board ---- */
+  .board { border: 1px solid #ddd5c0; border-radius: 20px; background: #fffdf7;
+    padding: 8px 28px 18px; overflow-x: auto;
+    box-shadow: 0 2px 6px rgba(60,50,20,.05), 0 24px 60px -24px rgba(60,50,20,.22); }
+  .board table { border-collapse: collapse; width: 100%; font-size: .93rem;
+    font-variant-numeric: tabular-nums; }
+  .board th, .board td { border: 0; border-bottom: 1px solid #e5e0d4;
+    padding: 11px 10px; text-align: right; vertical-align: top; }
+  .board th { color: #6f7785; font-weight: 650; font-size: .7rem;
+    text-transform: uppercase; letter-spacing: .11em;
+    border-bottom: 1px solid #c8c1ae; white-space: nowrap; padding-top: 16px; }
+  .board td:first-child, .board th:first-child { text-align: left; padding-left: 0; }
+  .board td:last-child, .board th:last-child { padding-right: 0; }
+  .board tbody tr.prow { cursor: pointer; }
+  .board tbody tr.prow:hover td { background: #f7f3e6; }
+  .board .pname { font-weight: 700; color: #131a24; }
+  .board .pdex { display: block; color: #6f7785; font-size: .8rem; font-weight: 500; }
+  .board .btag { display: inline-block; margin-left: 8px; padding: 2px 8px;
+    border-radius: 999px; font-size: .68rem; font-weight: 750;
+    letter-spacing: .08em; text-transform: uppercase;
+    background: #131a24; color: #fff; vertical-align: 2px; }
+  .board .bpos { color: #166534; font-weight: 750; }
+  .board .bneg { color: #b3402e; font-weight: 750; }
+  .board td.bna { color: #6f7785; text-align: left; font-size: .88rem; line-height: 1.5; }
+  .board .bchip { display: inline-block; padding: 3px 10px; border-radius: 999px;
+    font-size: .76rem; font-weight: 650; line-height: 1.45; white-space: nowrap; }
+  .board .bchip-good { background: #e2f2e6; color: #166534; }
+  .board .bchip-bad { background: #f7ecd2; color: #8a5a0b; }
+  .board .bverdict-long { font-size: .85rem; color: #6f7785; line-height: 1.5; }
+  .board-note { font-size: .82rem; color: #6f7785; line-height: 1.6; margin: 14px 0 0; max-width: 62em; }
+  .board-msg { padding: 20px 4px 12px; color: #6f7785; line-height: 1.6; font-size: .95rem; }
+  @media (max-width: 720px) { .board { padding: 4px 16px 12px; } }
+
+/* ---- enrichment pass: section rhythm + micro-interactions ---- */
+  @media (max-width: 900px) { .hero-grid { grid-template-columns: 1fr; } }
+  .site-lede { margin-bottom: 22px; }
+  .site-sec-h { display: flex; align-items: center; gap: 12px; }
+  .site-sec-h::before { content: ""; flex: none; width: 26px; height: 3px;
+    border-radius: 2px; background: #0a6c5f; }
+  .steps { background: #fffdf7; border: 1px solid #ddd5c0; border-radius: 20px;
+    padding: 10px 26px 16px;
+    box-shadow: 0 2px 6px rgba(60,50,20,.05), 0 24px 60px -28px rgba(60,50,20,.20); }
+  .step .no { display: inline-flex; align-items: center; justify-content: center;
+    width: 44px; height: 44px; border-radius: 14px; background: #0a6c5f;
+    color: #fff; font-size: 1.02rem; }
+  .keynote { background: #e9f4f1; border-color: #bcdcd5; }
+  .rs { box-shadow: 0 2px 6px rgba(60,50,20,.05), 0 24px 60px -28px rgba(60,50,20,.20); }
+  .rs .bb-fill { transition: width 1s cubic-bezier(.22,.8,.24,1); }
+  .rs .ilfig { margin: 18px 0 4px; }
+  .rs .ilfig svg { width: 100%; height: auto; display: block; background: #fffdf7;
+    border: 1px solid var(--line); border-radius: 12px; }
+  .rs .ilfig figcaption { font-size: .82rem; color: var(--muted);
+    line-height: 1.55; margin-top: 8px; max-width: 62em; }
+  .site-nav a, .contest-band { transition: color .18s ease, background .2s ease; }
+  .tool-row button.go { transition: background .18s ease, transform .12s ease; }
+  .tool-row button.go:active { transform: translateY(1px); }
+  .tool-row select, .tool-row input[type=text], .tool-row input[type=number] {
+    transition: border-color .18s ease, box-shadow .18s ease; }
+  .tool-row select:hover, .tool-row input[type=text]:hover,
+  .tool-row input[type=number]:hover { border-color: #c8c1ae; }
+  .seg-ctl button { transition: background .18s ease, color .18s ease; }
+  .seg-ctl button:not(.on):hover { color: #0a6c5f; background: #e9f4f1; }
+  .keybox button { transition: background .18s ease, border-color .18s ease; }
+  .keybox button:hover { background: #d8ece7; }
+  .board tbody tr.prow { animation: rowin .5s ease both; }
+  .board tbody tr.prow td { transition: background .18s ease; }
+  .board tbody tr.prow:active td { background: #efe8d2; }
+  @keyframes rowin { from { opacity: 0; } to { opacity: 1; } }
+</style>
+</head>
+<body>
+<div class="site-wrap">
+  <header class="site-head">
+    <a class="site-brand" href="./">Pool<i>Math</i></a>
+    <nav class="site-nav">
+      <a href="#demo">Position test</a>
+      <a href="#how">How it works</a>
+      <a href="https://github.com/dhifanka441/poolmath">GitHub</a>
+      <a href="https://superteam.fun/earn/hackathon/long-tail">Long Tail hackathon</a>
+    </nav>
+  </header>
+
+  <a class="contest-band" href="https://superteam.fun/earn/hackathon/long-tail">
+    <span class="cb-what">Built for the <b>Long Tail Hackathon</b> — CoinGecko API × Superteam Earn · Trading &amp; Financial Markets track</span>
+    <span class="cb-link">superteam.fun ↗</span>
+  </a>
+
+  <section class="site-hero">
+    <div class="hero-grid">
+      <div class="hero-text">
+        <p class="site-kicker">Position tester · Trading &amp; Financial Markets track</p>
+        <h1 class="site-h1">LP this pool, or just hold?<br><span class="acc">See both endings, in dollars.</span></h1>
+        <p class="site-lede">PoolMath tests a hypothetical LP position <b>before you would fund it</b>. Choose a pool pair, set the size you would actually put in, and it backtests that position over 1h, 6h and 24h — what the LP ends with versus what simply holding the same two tokens ends with, in dollars — computed <b>live, right here in your browser</b> from CoinGecko data, with impermanent loss and fee scenarios declared, never dressed up.</p>
+        <ul class="hero-points">
+          <li><span class="tick">✓</span>Two ending balances in dollars — not an APR promise</li>
+          <li><span class="tick">✓</span>Impermanent loss &amp; fee scenarios declared, never dressed up</li>
+          <li><span class="tick">✓</span>Risk flags first — thin &amp; young pools called out before returns</li>
+        </ul>
+        <p class="site-note sib-note">PoolMath tests LP positions. It is not a price-move explainer — if you want to know <i>why</i> a token moved, see <b>MoveScope</b>, a separate project in the AI Agents track.</p>
+      </div>
+      <aside class="hx" id="hero-card" aria-live="polite">
+        <div class="hx-top">
+          <span class="hx-pill" id="hx-pill">Live example</span>
+          <div class="hx-pool" id="hx-pool">Testing a live pool<span>in your browser…</span></div>
+        </div>
+        <div class="hx-in"><span class="lab">You put in</span><span class="amt" id="hx-in">—</span></div>
+        <div class="hx-row">
+          <div class="hx-rowhead"><span class="hx-rowlab">LP position ends</span><span class="hx-val lp" id="hx-lp">—</span></div>
+          <div class="hx-track"><div class="hx-fill" id="hx-lp-fill"></div></div>
+        </div>
+        <div class="hx-row">
+          <div class="hx-rowhead"><span class="hx-rowlab">Just holding ends</span><span class="hx-val" id="hx-hold">—</span></div>
+          <div class="hx-track"><div class="hx-fill hold" id="hx-hold-fill"></div></div>
+        </div>
+        <div class="hx-delta" id="hx-delta"><span class="pulse">Backtesting a live pool against CoinGecko data…</span></div>
+        <p class="hx-foot" id="hx-foot">A real backtest, run on load — set up your own position below and this example becomes your test.</p>
+      </aside>
+    </div>
+
+    <form class="tool" id="tool-form">
+      <span class="setup-tag">Position setup</span>
+      <div class="tool-grid">
+        <div>
+          <label class="lab" for="pool-select">Step 1 · Choose the pool pair</label>
+          <div class="tool-row">
+            <select id="pool-select"><option value="">Loading trending pools…</option></select>
+          </div>
+        </div>
+        <div>
+          <label class="lab" for="target-input">…or paste a pool address / token mint instead</label>
+          <div class="tool-row">
+            <input type="text" id="target-input" spellcheck="false" autocomplete="off"
+              placeholder="Pool address or token mint (Solana)…">
+          </div>
+        </div>
+        <div>
+          <label class="lab" for="size-input">Step 2 · Position size — the dollars you would put in (USD)</label>
+          <div class="tool-row">
+            <input type="number" class="size-big" id="size-input" value="10000" min="1" step="any">
+          </div>
+        </div>
+        <div>
+          <label class="lab">Step 3 · Headline window — the report always tables all three</label>
+          <div class="tool-row" style="align-items:center">
+            <span class="seg-ctl" id="window-ctl">
+              <button type="button" data-win="h1">1h</button>
+              <button type="button" data-win="h6">6h</button>
+              <button type="button" data-win="h24" class="on">24h</button>
+            </span>
+            <button class="go" id="go-btn" type="submit">Test this position</button>
+          </div>
+        </div>
+      </div>
+      <p class="tool-status" id="tool-status"></p>
+      <details class="keybox">
+        <summary>Have a CoinGecko API key? Paste it for direct pool lookups (optional)</summary>
+        <div class="krow">
+          <input type="text" id="key-input" spellcheck="false" autocomplete="off" placeholder="CoinGecko API key (Pro / Analyst)">
+          <button type="button" id="key-save">Save key</button>
+          <button type="button" id="key-clear">Remove</button>
+        </div>
+        <p>Stored only in this browser (localStorage) and sent only to CoinGecko. With a key, any pool or mint resolves directly through CoinGecko's per-address endpoints; without one, resolution uses the keyless lists and the disclosed GeckoTerminal fallback — the report's coverage note always says which route served it.</p>
+      </details>
+    </form>
+  </section>
+
+  <section class="site-sec" id="demo">
+    <h2 class="site-sec-h">Position result</h2>
+    <p class="site-sec-sub" id="result-sub">A position test runs automatically when this page loads — fetched live in your browser, never stored. Set up your own above.</p>
+    <div id="result"></div>
+  </section>
+
+  <section class="site-sec" id="board">
+    <h2 class="site-sec-h">Trending pools — the same test, compared</h2>
+    <p class="site-sec-sub">The h24 position test, run on the top trending Solana pools at the same position size, so the two endings can be compared pool to pool instead of one showcase at a time. Click any row to load that pool into the position tester above.</p>
+    <div class="board" id="board-box">
+      <div class="board-msg" id="board-body">Loading the trending pool list…</div>
+    </div>
+    <p class="board-note" id="board-note"></p>
+  </section>
+
+  <section class="site-sec" id="how">
+    <h2 class="site-sec-h">How the test works</h2>
+    <p class="site-sec-sub">&nbsp;</p>
+    <div class="steps">
+<div class="step"><div class="no">01</div><h3>Choose the pair</h3><p>A trending pool from the picker, or any pool address or token mint pasted in. Reserve, volume and price change per window come from CoinGecko's onchain data.</p></div>
+<div class="step"><div class="no">02</div><h3>Size the position</h3><p>Your dollars, split 50/50 by value between the pool's two tokens at window start. The size is an input, not an afterthought — fee share and pool impact both depend on it.</p></div>
+<div class="step"><div class="no">03</div><h3>Backtest three windows</h3><p>Constant-product impermanent loss vs fee income under three labelled fee scenarios (the API does not publish fee tiers, so PoolMath never presents one as fact) vs holding, over 1h, 6h and 24h. The pair ratio uses the base token's USD change against the quote side — SOL's own change when the quote is wrapped SOL, 0% for stablecoins, a declared proxy otherwise.</p></div>
+<div class="step"><div class="no">04</div><h3>Compare the endings</h3><p>The verdict is in dollars: two ending balances, LP vs hold, with IL and fees as the supporting figures. Thin-liquidity and pool-age flags, position-size warnings, and an explicit “what this does NOT model” box lead every report — before any return figure.</p></div>
+    </div>
+  </section>
+
+  <section class="site-sec" id="runs-on">
+    <h2 class="site-sec-h">What it runs on</h2>
+    <p class="site-sec-sub">Every call the backtest actually makes — nothing else is fetched, and every figure in the report cites its source. The Python engine in the repo is the reference implementation; this page runs its JavaScript twin in your browser, with the same constant-product method, the same three labelled fee scenarios, and the same declared limits.</p>
+    <div class="runson">
+<div class="runrow"><code>GET /onchain/networks/solana/trending_pools · new_pools</code><span>The pool picker and keyless pool discovery (CoinGecko lists).</span></div>
+<div class="runrow"><code>GET /onchain/networks/solana/pools/{id}</code><span>Per-pool lookup by address (CoinGecko, with API key).</span></div>
+<div class="runrow"><code>GET /onchain/networks/solana/tokens/{mint}/pools</code><span>A mint's pools; the reference pool is the largest by reserve (CoinGecko, with API key).</span></div>
+<div class="runrow"><code>GeckoTerminal public API</code><span>Keyless fallback for pool lists and per-pool / per-mint lookups — CoinGecko's onchain data product, same pool shapes, always disclosed in the report's coverage note. From a browser this is the usual keyless route, because CoinGecko's onchain endpoints decline keyless browser calls.</span></div>
+<div class="runrow"><code>GET /coins/markets</code><span>SOL % change over 1h / 24h — the quote side when the quote token is wrapped SOL.</span></div>
+<div class="runrow"><code>GET /coins/solana/market_chart</code><span>Fallback for SOL's 6h change, derived from the fetched price series and declared in the report.</span></div>
+<div class="runrow"><code>Solana JSON-RPC</code><span>Mint authority, freeze authority and supply for the pool's base token; holder concentration best-effort. Browsers read through a CORS-open public RPC first — Solana's canonical public RPC refuses browser Origin headers — and the sources table names the endpoint that answered.</span></div>
+    </div>
+    <div class="keynote"><b>Keyless by default.</b> Without a key, pools resolve through the lists or the disclosed GeckoTerminal fallback. The Analyst key unlocks per-pool and per-mint lookups directly, and OHLCV data — the price path inside a window, which keyless endpoints cannot observe and which every report declares as not modelled.</div>
+  </section>
+
+  <footer class="site-foot">
+    <span>Built for the CoinGecko Long Tail hackathon. Data by CoinGecko API. Not investment advice.</span>
+    <span><a href="https://github.com/dhifanka441/poolmath">GitHub</a> · <a href="https://superteam.fun/earn/hackathon/long-tail">Long Tail hackathon</a></span>
+  </footer>
+</div>
+<script>"use strict";
+/* PoolMath — browser twin of the Python engine in this repo
+   (poolmath/analyze.py + cli.py + report.py). Same constant-product
+   IL method, same three labelled fee scenarios, same verdict rule,
+   same declared limits. The Python engine is the reference
+   implementation. */
+const CG_PUBLIC = "https://api.coingecko.com/api/v3";
+const CG_PRO = "https://pro-api.coingecko.com/api/v3";
+const GT_BASE = "https://api.geckoterminal.com/api/v2";
+const RPC_ENDPOINTS = [
+  "https://solana-rpc.publicnode.com",
+  "https://api.mainnet-beta.solana.com",
+  "https://solana.api.onfinality.io/public",
+];
+const WSOL = "So11111111111111111111111111111111111111112";
+const STABLES = {"EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v": "USDC", "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB": "USDT"};
+const WINDOWS = ["h1", "h6", "h24"];
+const WINDOW_HOURS = {h1: 1, h6: 6, h24: 24};
+const VOL_KEYS = ["m5", "m15", "m30", "h1", "h6", "h24"];
+const FEE_SCENARIOS = [["0.05%", 0.0005], ["0.25%", 0.0025], ["1.00%", 0.01]];
+const FEE_MID_KEY = "0.25%";
+const NOT_MODELLED = [
+  "Concentrated-liquidity ranges: this is a constant-product (full-range) model. A concentrated position (e.g. Raydium CLMM / Orca Whirlpool in-range) would earn more fees and suffer different, often larger, impermanent loss.",
+  "The fee this DEX actually charges on this pool: the real fee tier is not in the CoinGecko API, so fees are shown as three labelled scenarios (0.05% / 0.25% / 1.00%), not as pool facts.",
+  "The price path inside the window: keyless data exposes only window endpoints (pool aggregates). OHLCV — which would show the path — requires an API key, so intra-window swings, and any rebalancing along them, are invisible here.",
+  "Gas / transaction costs of entering and exiting the position, and any token transfer fees or taxes the base token itself may charge.",
+  "MEV, failed-exit risk, and the possibility that the pool's quoted reserve cannot actually be exited at the quoted price (especially in thin pools).",
+];
+const METHOD = [
+  "Position: hypothetical, split 50/50 by value between base and quote token at window start, in the pool shown (the largest pool for the token when several are listed).",
+  "Pair ratio r = (1 + base USD % change/100) / (1 + quote USD % change/100), from CoinGecko pool aggregates plus SOL's % change from /coins/markets when the quote is wrapped SOL; 0% when the quote is USDC/USDT; proxied by the base USD change alone when the quote is neither (declared on this page).",
+  "Impermanent loss (constant product): IL% = (2*sqrt(r)/(1+r) - 1) * 100. Hold end = size/2*(base factor) + size/2*(quote factor); LP end before fees = hold end * (1 + IL/100).",
+  "Fee income = window volume (this pool only) * fee scenario * size / (reserve + size) — the position's share of the pool. Three scenarios are shown because the pool's real fee tier is not in the API; the verdict uses the mid scenario (0.25%).",
+  "Verdict per window: LP end incl. mid-scenario fees vs simply holding the same two tokens, in USD and %.",
+];
+
+const S = {sources: [], key: ""};
+class CGError extends Error { constructor(status, url, body) { super("HTTP " + status + " for " + url + ": " + String(body).slice(0, 200)); this.status = status; this.url = url; } }
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const nowISO = () => new Date().toISOString().replace(/\.\d+Z$/, "Z");
+const esc = v => String(v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+const fnum = v => { const n = parseFloat(v); return Number.isFinite(n) ? n : null; };
+function group(x, dp) { return x.toLocaleString("en-US", {minimumFractionDigits: dp, maximumFractionDigits: dp}); }
+const pct2 = x => x === null || x === undefined ? "n/a" : (x >= 0 ? "+" : "") + x.toFixed(2) + "%";
+const usd2 = x => x === null || x === undefined ? "n/a" : "$" + group(x, 2);
+
+async function jget(url, kind, headers) {
+  let lastErr = null;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      const r = await fetch(url, {headers: headers || {}});
+      if (r.status === 429 && attempt < 2) { await sleep(6000 * (attempt + 1)); continue; }
+      if (!r.ok) { let t = ""; try { t = await r.text(); } catch (e) {} throw new CGError(r.status, url, t); }
+      const data = await r.json();
+      S.sources.push({kind, url, http_status: r.status, fetched_at_utc: nowISO(), from_cache: false});
+      return data;
+    } catch (e) {
+      if (e instanceof CGError) throw e;
+      lastErr = e;
+      if (attempt < 2) { await sleep(1500 * (attempt + 1)); continue; }
+      throw new CGError(0, url, String(e));
+    }
+  }
+  throw lastErr;
+}
+async function cg(path, params) {
+  const qs = params ? "?" + new URLSearchParams(params).toString() : "";
+  if (S.key) {
+    try { return await jget(CG_PRO + path + qs, "coingecko_api", {"x-cg-pro-api-key": S.key}); }
+    catch (e) { /* fall through to the keyless public route */ }
+  }
+  return await jget(CG_PUBLIC + path + qs, "coingecko_api");
+}
+const gt = (path, params) => jget(GT_BASE + path + (params ? "?" + new URLSearchParams(params).toString() : ""), "geckoterminal_public");
+
+async function rpcCall(method, params, attempts) {
+  attempts = attempts == null ? 3 : attempts;
+  let lastErr = "";
+  for (const ep of RPC_ENDPOINTS) {
+    for (let i = 0; i < attempts; i++) {
+      try {
+        const r = await fetch(ep, {method: "POST", headers: {"Content-Type": "application/json"},
+          body: JSON.stringify({jsonrpc: "2.0", id: 1, method, params})});
+        const j = await r.json();
+        if (j.error) { lastErr = JSON.stringify(j.error); if (i < attempts - 1) await sleep(2000 * (i + 1)); continue; }
+        S.sources.push({kind: "solana_rpc", url: ep, method, fetched_at_utc: nowISO(), from_cache: false});
+        return j.result;
+      } catch (e) { lastErr = String(e); if (i < attempts - 1) await sleep(1500 * (i + 1)); }
+    }
+  }
+  throw new Error("RPC " + method + " failed: " + lastErr);
+}
+function rawToUi(raw, decimals) {
+  const s = String(raw);
+  if (!decimals) return Number(s);
+  const padded = s.padStart(decimals + 1, "0");
+  return Number(padded.slice(0, -decimals) + "." + padded.slice(-decimals));
+}
+async function mintInfo(mint) {
+  const acc = await rpcCall("getAccountInfo", [mint, {encoding: "jsonParsed"}]);
+  if (!acc || !acc.value || !acc.value.data || !acc.value.data.parsed) throw new Error("RPC getAccountInfo returned no mint data");
+  const info = acc.value.data.parsed.info;
+  let supplyUi;
+  try { supplyUi = parseFloat((await rpcCall("getTokenSupply", [mint])).value.uiAmountString); }
+  catch (e) { supplyUi = rawToUi(info.supply, info.decimals); }
+  return {decimals: info.decimals, supply_raw: info.supply, supply_ui: supplyUi,
+    mint_authority: info.mintAuthority != null ? info.mintAuthority : null,
+    freeze_authority: info.freezeAuthority != null ? info.freezeAuthority : null};
+}
+async function largestAccounts(mint, supplyUi) {
+  let res;
+  try { res = await rpcCall("getTokenLargestAccounts", [mint], 1); } catch (e) { return null; }
+  const amounts = res.value.map(a => parseFloat(a.uiAmountString)).sort((a, b) => b - a);
+  if (!amounts.length || supplyUi <= 0) return null;
+  return {accounts_returned: amounts.length, top1_pct: 100.0 * amounts[0] / supplyUi,
+    top10_pct: 100.0 * amounts.slice(0, 10).reduce((a, b) => a + b, 0) / supplyUi};
+}
+
+/* ---- pools (mirrors pools.py + cli.py) ---- */
+function normalizePool(raw) {
+  const a = raw.attributes || {}, rel = raw.relationships || {};
+  const mintOf = side => { const rid = ((rel[side] || {}).data || {}).id || ""; return rid.includes("_") ? rid.split("_").slice(1).join("_") : rid; };
+  const pct = {}, vol = {};
+  for (const k of VOL_KEYS) {
+    pct[k] = fnum((a.price_change_percentage || {})[k]);
+    vol[k] = fnum((a.volume_usd || {})[k]);
+  }
+  return {address: a.address, name: a.name, dex: ((rel.dex || {}).data || {}).id,
+    created_at: a.pool_created_at, base_mint: mintOf("base_token"), quote_mint: mintOf("quote_token"),
+    price_usd: fnum(a.base_token_price_usd), reserve_usd: fnum(a.reserve_in_usd),
+    fdv_usd: fnum(a.fdv_usd), market_cap_usd: fnum(a.market_cap_usd), pct, vol, txns: a.transactions || {}};
+}
+const largestPool = pools => pools.reduce((a, b) => ((b.reserve_usd || 0) > (a.reserve_usd || 0) ? b : a));
+
+async function fetchLists() {
+  // CG lists first (keyed, or keyless when quota allows); the
+  // GeckoTerminal twins of the same lists are the browser-keyless
+  // route. Origin is tracked so the report can name its server.
+  let trending = [], fresh = [], origin = "CoinGecko API";
+  try { trending = (await cg("/onchain/networks/solana/trending_pools", {page: 1})).data.map(normalizePool); } catch (e) {}
+  try { fresh = (await cg("/onchain/networks/solana/new_pools", {page: 1})).data.map(normalizePool); } catch (e) {}
+  if (!trending.length && !fresh.length) {
+    origin = "GeckoTerminal public API";
+    try { trending = (await gt("/networks/solana/trending_pools")).data.map(normalizePool); } catch (e) {}
+    try { fresh = (await gt("/networks/solana/new_pools")).data.map(normalizePool); } catch (e) {}
+  } else if (!trending.length) {
+    try { trending = (await gt("/networks/solana/trending_pools")).data.map(normalizePool); } catch (e) {}
+  } else if (!fresh.length) {
+    try { fresh = (await gt("/networks/solana/new_pools")).data.map(normalizePool); } catch (e) {}
+  }
+  return {trending, fresh, origin};
+}
+
+async function solPctSeries(poolsSeen) {
+  const pcts = {_sources: {}};
+  const rows = await cg("/coins/markets", {vs_currency: "usd", ids: "solana", price_change_percentage: "1h,24h"});
+  if (rows && rows.length) {
+    const row = rows[0];
+    for (const [w, key] of [["h1", "price_change_percentage_1h_in_currency"], ["h24", "price_change_percentage_24h_in_currency"]]) {
+      const v = row[key];
+      if (v !== null && v !== undefined) { pcts[w] = parseFloat(v); pcts._sources[w] = "CoinGecko /coins/markets"; }
+    }
+  }
+  for (const p of poolsSeen) {
+    if (p.base_mint === WSOL && STABLES[p.quote_mint] && p.pct.h6 !== null) {
+      pcts.h6 = p.pct.h6;
+      pcts._sources.h6 = "CoinGecko pool aggregate of SOL/stable pool " + p.name;
+      break;
+    }
+  }
+  const missing = ["h1", "h6", "h24"].filter(w => pcts[w] === undefined || pcts[w] === null);
+  if (missing.length) {
+    try {
+      const prices = (await cg("/coins/solana/market_chart", {vs_currency: "usd", days: "1"})).prices || [];
+      if (prices.length >= 2) {
+        const [lastTs, lastPx] = prices[prices.length - 1];
+        for (const w of missing) {
+          const target = lastTs - WINDOW_HOURS[w] * 3600 * 1000;
+          let past = prices[0];
+          for (const pt of prices) if (Math.abs(pt[0] - target) < Math.abs(past[0] - target)) past = pt;
+          if (past[1]) { pcts[w] = 100.0 * (lastPx / past[1] - 1.0); pcts._sources[w] = "CoinGecko /coins/solana/market_chart (derived from fetched price series)"; }
+        }
+      }
+    } catch (e) { /* windows stay missing → reported as insufficient data */ }
+  }
+  return pcts;
+}
+
+async function resolveTarget(target) {
+  if (S.key) {
+    try {
+      const raw = (await cg("/onchain/networks/solana/pools/" + target)).data;
+      if (raw) return [normalizePool(raw), "CoinGecko per-pool endpoint (API key).", "CoinGecko API"];
+    } catch (e) {}
+    try {
+      const pools = (await cg("/onchain/networks/solana/tokens/" + target + "/pools")).data.map(normalizePool);
+      if (pools.length) return [largestPool(pools), "CoinGecko per-token pools endpoint (API key); reference pool = largest by reserve.", "CoinGecko API"];
+    } catch (e) {}
+  }
+  const {trending, fresh} = await fetchLists();
+  const listed = trending.concat(fresh);
+  for (const p of listed) {
+    if (p.address === target) return [p, "Keyless mode: pool found by address in the trending/new Solana pool lists (per-address endpoints require an API key).", "pool list"];
+  }
+  const matches = listed.filter(p => target === p.base_mint || target === p.quote_mint);
+  if (matches.length) return [largestPool(matches), "Keyless mode: mint found in the trending/new Solana pool lists; reference pool = largest by reserve among the listed pools (coverage may be partial — deeper list pages require an API key).", "pool list"];
+  try {
+    const raw = (await gt("/networks/solana/pools/" + target)).data;
+    if (raw) return [normalizePool(raw), "Keyless mode: pool not present in CoinGecko's trending/new pool lists, so it was fetched from the GeckoTerminal public API (CoinGecko's onchain data product).", "GeckoTerminal public API"];
+  } catch (e) {}
+  try {
+    const pools = (await gt("/networks/solana/tokens/" + target + "/pools")).data.map(normalizePool);
+    if (pools.length) return [largestPool(pools), "Keyless mode: mint not present in CoinGecko's trending/new pool lists, so its pools came from the GeckoTerminal public API (CoinGecko's onchain data product); reference pool = largest by reserve.", "GeckoTerminal public API"];
+  } catch (e) {}
+  throw new Error("Could not resolve " + target + " as a Solana pool address or token mint from CoinGecko (keyless lists) or the GeckoTerminal public API. With a CoinGecko API key, per-address lookups cover any pool.");
+}
+
+/* ---- backtest (mirrors analyze.py) ---- */
+function sideLabel(mint, pool) {
+  if (mint === WSOL) return "SOL (wrapped)";
+  if (STABLES[mint]) return STABLES[mint];
+  if (mint === pool.base_mint) { const n = (pool.name || " / ").split("/")[0].trim(); return n || mint.slice(0, 8) + "…"; }
+  if (mint === pool.quote_mint) { const parts = (pool.name || " / ").split("/"); const n = parts[parts.length - 1].trim(); return n || mint.slice(0, 8) + "…"; }
+  return mint.slice(0, 8) + "…";
+}
+function quotePct(pool, window, solPcts) {
+  const q = pool.quote_mint;
+  if (q === WSOL) {
+    const pct = solPcts ? solPcts[window] : undefined;
+    const src = solPcts ? (solPcts._sources || {})[window] : undefined;
+    return [pct === undefined ? null : pct, src ? "SOL % change (" + src + ")" : "SOL % change", false];
+  }
+  if (STABLES[q]) return [0.0, STABLES[q] + " treated as 0% (stablecoin proxy)", false];
+  return [null, "unknown quote token — pair ratio proxied by the base token's USD change alone; quote side held at 0% USD change", true];
+}
+function windowResult(pool, window, size, solPcts) {
+  const basePct = pool.pct[window];
+  const vol = pool.vol[window];
+  const reserve = pool.reserve_usd;
+  const res = {window, window_hours: WINDOW_HOURS[window], base_pct_usd: basePct,
+    volume_usd: vol, reserve_usd: reserve, status: "ok"};
+  if (basePct === null) {
+    res.status = "insufficient data";
+    res.note = "CoinGecko returned no price_change_percentage for " + window + " for this pool, so this window cannot be backtested. Not estimated.";
+    return res;
+  }
+  const [qPct, qSrc, isProxy] = quotePct(pool, window, solPcts);
+  res.quote_source = qSrc; res.quote_is_proxy = isProxy;
+  let r, quoteFactor;
+  if (isProxy) {
+    r = 1.0 + basePct / 100.0; quoteFactor = 1.0; res.quote_pct_usd = 0.0;
+  } else {
+    if (qPct === null) {
+      res.status = "insufficient data";
+      res.note = "SOL's % change for " + window + " could not be fetched, and the quote token is wrapped SOL, so the pair ratio cannot be computed. Not estimated.";
+      return res;
+    }
+    res.quote_pct_usd = qPct;
+    quoteFactor = 1.0 + qPct / 100.0;
+    r = (1.0 + basePct / 100.0) / quoteFactor;
+  }
+  if (r <= 0) {
+    res.status = "insufficient data";
+    res.note = "Pair ratio computed as <= 0 (a token that went to zero inside the window); the constant-product formula is not meaningful there.";
+    return res;
+  }
+  const ilFactor = 2.0 * Math.sqrt(r) / (1.0 + r);
+  const ilPct = (ilFactor - 1.0) * 100.0;
+  const baseFactor = 1.0 + basePct / 100.0;
+  const holdEnd = size / 2.0 * baseFactor + size / 2.0 * quoteFactor;
+  const lpEndGross = holdEnd * ilFactor;
+  const fees = {};
+  for (const [key, rate] of FEE_SCENARIOS) {
+    fees[key] = (vol === null || reserve === null || reserve + size <= 0) ? null : vol * rate * size / (reserve + size);
+  }
+  const feeMid = fees[FEE_MID_KEY];
+  const lpNet = feeMid === null ? null : lpEndGross + feeMid;
+  Object.assign(res, {pair_ratio_r: r, il_pct: ilPct, hold_end_usd: holdEnd,
+    hold_return_pct: 100.0 * (holdEnd - size) / size, lp_end_before_fees_usd: lpEndGross,
+    fee_scenarios_usd: fees, fee_mid_usd: feeMid, lp_net_usd: lpNet,
+    lp_net_return_pct: lpNet === null ? null : 100.0 * (lpNet - size) / size,
+    vs_hold_usd: lpNet === null ? null : lpNet - holdEnd,
+    vs_hold_pct_of_hold: (lpNet === null || holdEnd === 0) ? null : 100.0 * (lpNet - holdEnd) / holdEnd});
+  if (lpNet === null) res.verdict = "fees unavailable (pool volume or reserve missing for this window); LP-before-fees vs hold shown only";
+  else if (res.vs_hold_usd >= 0) res.verdict = "LP beats holding";
+  else res.verdict = "holding beats LP";
+  return res;
+}
+function poolAgeHours(pool) {
+  if (!pool.created_at) return null;
+  const created = new Date(pool.created_at.replace("Z", "+00:00"));
+  if (isNaN(created)) return null;
+  return (Date.now() - created.getTime()) / 3600000;
+}
+function analyze(pool, size, solPcts, onchain, coverageNote, poolSourceNote) {
+  const windows = {};
+  for (const w of WINDOWS) windows[w] = windowResult(pool, w, size, solPcts);
+  const ageH = poolAgeHours(pool);
+  const reserve = pool.reserve_usd;
+  const flags = [];
+  if (reserve !== null && reserve < 100000) {
+    flags.push({kind: "flag", title: "Thin liquidity — reserve under $100k",
+      detail: "This pool holds $" + group(reserve, 0) + " of reserve. In a pool this thin, your own entry/exit moves the price, quoted reserves may not be exitable at the quoted price, and impermanent loss in practice is usually worse than the endpoint formula suggests.",
+      evidence: [["pool reserve", "$" + group(reserve, 0)], ["position size", "$" + group(size, 0)], ["position as % of pool after entry", (100.0 * size / (reserve + size)).toFixed(1) + "%"]]});
+  }
+  if (reserve !== null && size >= 0.05 * reserve) {
+    flags.push({kind: "flag", title: "Position is large relative to this pool",
+      detail: "A $" + group(size, 0) + " position is " + (100.0 * size / reserve).toFixed(1) + "% of the pool's current reserve. The fee-share formula assumes the position joins at the current reserve; a position this size would itself move the price on entry.",
+      evidence: [["position / reserve", (100.0 * size / reserve).toFixed(1) + "%"]]});
+  }
+  if (ageH !== null) {
+    for (const w of WINDOWS) {
+      if (windows[w].status === "ok" && ageH < WINDOW_HOURS[w]) {
+        flags.push({kind: "flag", title: "Pool is younger than the " + w + " window",
+          detail: "This pool was created " + ageH.toFixed(1) + "h ago, so the " + w + " figures cover its whole life — including its opening price discovery — not a full window of mature trading.",
+          evidence: [["pool created", pool.created_at], ["pool age", ageH.toFixed(1) + "h"], ["window", w]]});
+      }
+    }
+  }
+  flags.push({kind: "caveat", title: "Single-pool, endpoint-only backtest",
+    detail: "All figures come from this one pool's CoinGecko aggregates (price_change_percentage and volume_usd per window). Volume in other pools of the same pair earns this position nothing and is excluded; the price path inside each window is not observable keyless, so only window endpoints are modelled.",
+    evidence: [["reference pool", pool.address || "n/a"], ["dex", pool.dex || "n/a"]]});
+  if (WINDOWS.some(w => windows[w].quote_is_proxy)) {
+    flags.push({kind: "caveat", title: "Quote-token proxy in use",
+      detail: "The quote token is neither wrapped SOL nor a known stablecoin, and its USD % change is not in the fetched data. The pair ratio is proxied by the base token's USD change alone and the quote side is held at 0% USD change. Treat the IL and hold figures as approximations.",
+      evidence: [["quote mint", pool.quote_mint || "n/a"]]});
+  }
+  if (onchain) {
+    const auth = ["mint authority: " + (!onchain.mint_authority ? "none (revoked)" : "still exists"),
+                  "freeze authority: " + (!onchain.freeze_authority ? "none (revoked)" : "still exists")];
+    const ev = [["decimals", String(onchain.decimals)], ["total supply", group(onchain.supply_ui, 2)]];
+    if (onchain.largest) {
+      ev.push(["largest account share (upper bound, incl. pool vaults)", onchain.largest.top1_pct.toFixed(2) + "%"]);
+      ev.push(["top-10 accounts share", onchain.largest.top10_pct.toFixed(2) + "%"]);
+    } else ev.push(["holder concentration", "unavailable — public RPC rate-limits getTokenLargestAccounts"]);
+    flags.push({kind: "onchain", title: "Base-token mint facts (Solana RPC)", detail: auth.join("; ") + ".", evidence: ev});
+  }
+  const w24 = windows.h24;
+  let headline;
+  if (w24.status === "ok" && w24.vs_hold_usd !== null && w24.vs_hold_usd !== undefined) {
+    headline = "Over 24h, a $" + group(size, 0) + " LP position in " + pool.name + " would have ended at $" + group(w24.lp_net_usd, 0) + " vs $" + group(w24.hold_end_usd, 0) + " holding — " + w24.verdict + " by $" + group(Math.abs(w24.vs_hold_usd), 0) + " (IL " + w24.il_pct.toFixed(2) + "%, mid-scenario fees $" + group(w24.fee_mid_usd, 0) + ").";
+  } else if (w24.status === "ok") {
+    headline = "Over 24h, " + pool.name + " IL was " + w24.il_pct.toFixed(2) + "%; fee income could not be computed from the fetched data.";
+  } else {
+    headline = "24h backtest unavailable for " + pool.name + " (insufficient data); see per-window results.";
+  }
+  return {pool: {address: pool.address, name: pool.name, dex: pool.dex, created_at: pool.created_at,
+      age_hours: ageH, base_mint: pool.base_mint, quote_mint: pool.quote_mint,
+      base_label: sideLabel(pool.base_mint, pool), quote_label: sideLabel(pool.quote_mint, pool),
+      price_usd: pool.price_usd, reserve_usd: reserve, fdv_usd: pool.fdv_usd},
+    position_size_usd: size, generated_at_utc: nowISO(), headline, windows, flags,
+    coverage_note: coverageNote, pool_source_note: poolSourceNote,
+    method: METHOD, not_modelled: NOT_MODELLED, sources: S.sources};
+}
+
+/* ---- full run (mirrors cli.py run) ---- */
+async function runBacktest(opts) {
+  S.sources = [];
+  let pool, coverage, sourceNote, poolsSeen;
+  if (opts.preResolved) {
+    // Pool object already fetched by the caller (the majors
+    // showcase); record that fetch as a source so provenance
+    // stays complete without a second, failure-prone lookup.
+    pool = opts.preResolved.pool;
+    poolsSeen = [pool];
+    coverage = opts.preResolved.coverage;
+    sourceNote = opts.preResolved.sourceNote;
+    S.sources.push({kind: "geckoterminal_public", url: GT_BASE + "/networks/solana/tokens/" + WSOL + "/pools", fetched_at_utc: nowISO(), from_cache: false});
+  } else if (opts.listedPool) {
+    // Refetch the lists inside the run (as the Python engine does),
+    // so the figures are fresh and the fetches appear in sources.
+    const lists = await fetchLists();
+    const lst = opts.listedPool.kind === "trending" ? lists.trending : lists.fresh;
+    pool = lst[opts.listedPool.index - 1];
+    if (!pool) throw new Error("That pool is no longer in the " + opts.listedPool.kind + " list — pick another or paste its address.");
+    poolsSeen = lists.trending.concat(lists.fresh);
+    coverage = "Pool #" + opts.listedPool.index + " from the " + opts.listedPool.kind + " Solana pool list (page 1 — the keyless limit), served by the " + lists.origin + ".";
+    sourceNote = "Pool data served by the " + lists.origin + ".";
+  } else {
+    const [p, cov, src] = await resolveTarget(opts.target);
+    pool = p; coverage = cov; poolsSeen = [pool];
+    sourceNote = "Pool data served by the " + src + ".";
+  }
+  let solPcts = {};
+  if (pool.quote_mint === WSOL) solPcts = await solPctSeries(poolsSeen);
+  let onchain = null, rpcFailed = false;
+  try {
+    onchain = await mintInfo(pool.base_mint);
+    onchain.largest = await largestAccounts(pool.base_mint, onchain.supply_ui);
+  } catch (e) { rpcFailed = true; onchain = null; }
+  const report = analyze(pool, opts.size, solPcts, onchain, coverage, sourceNote);
+  if (rpcFailed) {
+    report.flags.push({kind: "caveat", title: "Onchain mint facts unavailable",
+      detail: "The Solana public RPC read for the base mint failed, so mint/freeze authority and supply are not shown. Not estimated.",
+      evidence: [["base mint", pool.base_mint]]});
+  }
+  return report;
+}
+
+/* ---- report rendering (mirrors report.py) ---- */
+function evidenceTable(evidence) {
+  if (!evidence || !evidence.length) return "";
+  return "<table class='ev'>" + evidence.map(([k, v]) => "<tr><td>" + esc(k) + "</td><td>" + esc(v) + "</td></tr>").join("") + "</table>";
+}
+function balanceBars(report, winKey) {
+  // The signature visual: the verdict as two compared ending
+  // balances, in dollars, for the headline window chosen in the
+  // position-setup panel. Falls back to the widest computable
+  // window when the chosen one has no net figure.
+  let wk = winKey, r = report.windows[wk];
+  const usable = x => x && x.status === "ok" && x.lp_net_usd !== null && x.lp_net_usd !== undefined;
+  if (!usable(r)) {
+    for (const w of ["h24", "h6", "h1"]) { if (usable(report.windows[w])) { wk = w; r = report.windows[w]; break; } }
+  }
+  if (!usable(r)) return "";
+  const lp = r.lp_net_usd, hold = r.hold_end_usd;
+  const max = Math.max(lp, hold, 0.01);
+  const chipcls = r.verdict.startsWith("LP beats") ? "chip-good" : "chip-bad";
+  const dcls = (r.vs_hold_usd || 0) >= 0 ? "delta-pos" : "delta-neg";
+  const row = (lab, val, cls) =>
+    "<div class='bb-row'><span class='bb-lab'>" + lab + "</span>" +
+    "<div class='bb-track'><div class='bb-fill " + cls + "' style='width:" + Math.max(1.5, 100 * val / max).toFixed(1) + "%'></div></div>" +
+    "<span class='bb-val'>" + usd2(val) + "</span></div>";
+  return "<div class='balbars'>" +
+    "<div class='bb-cap'>Where a " + usd2(report.position_size_usd) + " position ends · " + wk + " window</div>" +
+    row("LP position", lp, "") +
+    row("Just holding", hold, "hold") +
+    "<div class='bb-delta'>Difference: <b class='" + dcls + "'>" + usd2(r.vs_hold_usd) + "</b> (" + pct2(r.vs_hold_pct_of_hold) + " vs hold) " +
+    "<span class='chip " + chipcls + "'>" + esc(r.verdict) + "</span><br>" +
+    "Impermanent loss " + r.il_pct.toFixed(2) + "% · mid-scenario fees (0.25%) " + usd2(r.fee_mid_usd) + " — IL and fees support the verdict; the dollars decide it. Full per-window table below.</div></div>";
+}
+/* ---- hero worked example: the same report object, presented as
+   the hero contrast (LP end vs hold end, real numbers). Pure
+   presentation — same window-fallback rule as balanceBars, no
+   figure is computed here that the report does not already hold. */
+function heroWindow(report) {
+  const usable = x => x && x.status === "ok" && x.lp_net_usd !== null && x.lp_net_usd !== undefined;
+  if (usable(report.windows[heroWin])) return [heroWin, report.windows[heroWin]];
+  for (const w of ["h24", "h6", "h1"]) if (usable(report.windows[w])) return [w, report.windows[w]];
+  return [null, null];
+}
+const REDUCED_MOTION = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+function countUsd(el, to) {
+  if (!el) return;
+  const from = parseFloat(el.dataset.v || "0");
+  el.dataset.v = String(to);
+  if (REDUCED_MOTION || !(to > 0) && !(from > 0)) { el.textContent = usd2(to); return; }
+  const t0 = performance.now(), dur = 750;
+  const tick = t => {
+    const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3);
+    el.textContent = usd2(from + (to - from) * e);
+    if (k < 1) requestAnimationFrame(tick); else el.textContent = usd2(to);
+  };
+  requestAnimationFrame(tick);
+}
+function setFill(el, pctVal) {
+  if (!el) return;
+  if (REDUCED_MOTION) { el.style.width = pctVal; return; }
+  el.style.width = "0%";
+  requestAnimationFrame(() => requestAnimationFrame(() => { el.style.width = pctVal; }));
+}
+function updateHeroExample(report) {
+  const [wk, r] = heroWindow(report);
+  $("hx-in").textContent = usd2(report.position_size_usd);
+  if (!r) {
+    $("hx-pill").textContent = heroUser ? "Your test" : "Live example";
+    $("hx-pool").innerHTML = esc(report.pool.name || "Pool") + "<span>windows unavailable</span>";
+    $("hx-delta").innerHTML = "<span>The run's windows came back with insufficient data — nothing estimated. Set up a position below to test another pool.</span>";
+    $("hx-foot").textContent = "Fetched " + report.generated_at_utc + " UTC in your browser.";
+    return;
+  }
+  $("hx-pill").textContent = heroUser ? "Your test" : "Live example";
+  $("hx-pool").innerHTML = esc(report.pool.name || "Pool") + "<span>" + esc(report.pool.dex || "") + " · " + wk + " window</span>";
+  countUsd($("hx-lp"), r.lp_net_usd);
+  countUsd($("hx-hold"), r.hold_end_usd);
+  const max = Math.max(r.lp_net_usd, r.hold_end_usd, 0.01);
+  setFill($("hx-lp-fill"), Math.max(1.5, 100 * r.lp_net_usd / max).toFixed(1) + "%");
+  setFill($("hx-hold-fill"), Math.max(1.5, 100 * r.hold_end_usd / max).toFixed(1) + "%");
+  const chipcls = r.verdict.startsWith("LP beats") ? "chip-good" : "chip-bad";
+  const dcls = (r.vs_hold_usd || 0) >= 0 ? "delta-pos" : "delta-neg";
+  $("hx-delta").innerHTML = "Difference <b class='" + dcls + "'>" + usd2(r.vs_hold_usd) + "</b> <span class='chip " + chipcls + "'>" + esc(r.verdict) + "</span>";
+  $("hx-foot").textContent = "Impermanent loss " + r.il_pct.toFixed(2) + "% · mid-scenario fees (0.25%) " + usd2(r.fee_mid_usd) + " · fetched " + report.generated_at_utc + " UTC, in your browser. Full report below.";
+}
+
+/* ---- IL curve: the declared constant-product formula drawn,
+   with this pool's actual windows marked. Presentation only —
+   every dot is a figure the report already computed. ---- */
+function ilCurve(report) {
+  const W = 660, H = 210, padL = 44, padR = 14, padT = 12, padB = 26;
+  const x0 = 0.25, x1 = 4, yMin = -22, yMax = 2;
+  const X = r => padL + (Math.log(r / x0) / Math.log(x1 / x0)) * (W - padL - padR);
+  const Y = v => padT + ((yMax - v) / (yMax - yMin)) * (H - padT - padB);
+  let d = "";
+  for (let i = 0; i <= 72; i++) {
+    const r = x0 * Math.pow(x1 / x0, i / 72);
+    const il = (2 * Math.sqrt(r) / (1 + r) - 1) * 100;
+    d += (i ? "L" : "M") + X(r).toFixed(1) + " " + Y(il).toFixed(1) + " ";
+  }
+  let grid = "";
+  for (const gv of [0, -5, -10, -15, -20]) {
+    grid += "<line x1='" + padL + "' x2='" + (W - padR) + "' y1='" + Y(gv).toFixed(1) + "' y2='" + Y(gv).toFixed(1) + "' stroke='" + (gv === 0 ? "#c8c1ae" : "#e5e0d4") + "' stroke-width='1'/>" +
+      "<text x='" + (padL - 7) + "' y='" + (Y(gv) + 4).toFixed(1) + "' text-anchor='end' font-size='10.5' fill='#6f7785'>" + gv + "%</text>";
+  }
+  let ticks = "";
+  for (const tv of [0.25, 0.5, 1, 2, 4]) {
+    ticks += "<text x='" + X(tv).toFixed(1) + "' y='" + (H - 8) + "' text-anchor='middle' font-size='10.5' fill='#6f7785'>" + tv + "×</text>";
+  }
+  const pts = [];
+  for (const w of ["h1", "h6", "h24"]) {
+    const r = report.windows[w];
+    if (!r || r.status !== "ok" || !(r.pair_ratio_r > 0)) continue;
+    pts.push({w, cx: X(Math.min(x1, Math.max(x0, r.pair_ratio_r))),
+      cy: Y(Math.max(yMin, Math.min(yMax, r.il_pct)))});
+  }
+  if (!pts.length) return "";
+  let dots = pts.map(p => "<circle cx='" + p.cx.toFixed(1) + "' cy='" + p.cy.toFixed(1) + "' r='5' fill='#0a6c5f' stroke='#fff' stroke-width='2'/>").join("");
+  // Windows whose ratios nearly coincide share one combined label —
+  // separate labels would print on top of each other.
+  pts.sort((a, b) => a.cx - b.cx);
+  const groups = [];
+  for (const p of pts) {
+    const g = groups[groups.length - 1];
+    if (g && p.cx - g.pts[g.pts.length - 1].cx < 26) g.pts.push(p); else groups.push({pts: [p]});
+  }
+  for (const g of groups) {
+    const mx = g.pts.reduce((s, p) => s + p.cx, 0) / g.pts.length;
+    const my = Math.min(...g.pts.map(p => p.cy));
+    const lx = Math.max(padL + 12, Math.min(W - padR - 12, mx));
+    dots += "<text x='" + lx.toFixed(1) + "' y='" + Math.max(12, my - 11).toFixed(1) + "' text-anchor='middle' font-size='11' font-weight='700' fill='#131a24'>" +
+      g.pts.map(p => p.w).join(" · ") + "</text>";
+  }
+  return "<figure class='ilfig'><svg viewBox='0 0 " + W + " " + H + "' role='img' aria-label='Impermanent loss versus pair price ratio curve'>" + grid +
+    "<path d='" + d + "' fill='none' stroke='#b45309' stroke-width='2.2'/>" + ticks + dots + "</svg>" +
+    "<figcaption>The constant-product IL curve — IL depends only on the pair price ratio r. Dots: this pool's actual windows, read off the same formula the table above uses. Endpoints only; the price path inside a window is not observable keyless.</figcaption></figure>";
+}
+function renderReport(report) {
+  const p = report.pool, size = report.position_size_usd, wins = report.windows;
+  const order = ["h1", "h6", "h24"];
+  let verdictRows = "", ilRows = "", feeRows = "";
+  for (const w of order) {
+    const r = wins[w];
+    if (r.status !== "ok") {
+      verdictRows += "<tr><td>" + w + "</td><td colspan='6' class='na'>insufficient data — " + esc(r.note || "") + "</td></tr>";
+      ilRows += "<tr><td>" + w + "</td><td class='na'>n/a</td><td class='na'>n/a</td></tr>";
+      feeRows += "<tr><td>" + w + "</td><td colspan='3' class='na'>insufficient data</td></tr>";
+      continue;
+    }
+    const chipcls = r.verdict.startsWith("LP beats") ? "chip-good" : "chip-bad";
+    const rowcls = w === "h24" ? " class='summary-row'" : "";
+    verdictRows += "<tr" + rowcls + "><td class='win'>" + w + "</td><td>" + pct2(r.base_pct_usd) + "</td><td>" + pct2(r.quote_pct_usd) + "</td><td>" + r.pair_ratio_r.toFixed(4) + "</td><td>" + usd2(r.hold_end_usd) + "</td><td>" + usd2(r.lp_net_usd) + "</td>" +
+      "<td class='vcell-out'><span class='vs-usd'>" + usd2(r.vs_hold_usd) + "</span> <span class='vs-pct'>(" + pct2(r.vs_hold_pct_of_hold) + " vs hold)</span><br><span class='chip " + chipcls + "'>" + esc(r.verdict) + "</span></td></tr>";
+    ilRows += "<tr><td class='win'>" + w + "</td><td>" + r.pair_ratio_r.toFixed(4) + "</td><td class='il'>" + r.il_pct.toFixed(2) + "%</td></tr>";
+    const fees = r.fee_scenarios_usd;
+    feeRows += "<tr><td class='win'>" + w + "</td><td>" + usd2(fees["0.05%"]) + "</td><td class='mid'>" + usd2(fees["0.25%"]) + " (mid — used in verdict)</td><td>" + usd2(fees["1.00%"]) + "</td></tr>";
+  }
+  const flags = report.flags.map(f =>
+    "<section class='note kind-" + esc(f.kind) + "'><div class='note-head'><span class='tag'>" + esc(f.kind) + "</span><h3>" + esc(f.title) + "</h3></div><p>" + esc(f.detail) + "</p>" + evidenceTable(f.evidence) + "</section>").join("");
+  const method = report.method.map((m, i) =>
+    "<li><span class='step-no'>" + String(i + 1).padStart(2, "0") + "</span><span class='step-tx'>" + esc(m) + "</span></li>").join("");
+  const notModelled = report.not_modelled.map(m => "<li>" + esc(m) + "</li>").join("");
+  const sources = report.sources.map(s =>
+    "<tr><td>" + esc(s.kind || "") + "</td><td class='url'>" + esc(s.url || "") + (s.method ? " :: " + esc(s.method) : "") + "</td><td>" + esc(s.fetched_at_utc || "") + (s.from_cache ? " (cache)" : "") + "</td></tr>").join("");
+  const age = p.age_hours === null ? "n/a" : p.age_hours.toFixed(1) + "h (created " + esc(p.created_at) + ")";
+  const ageBand = p.age_hours === null ? "n/a" : p.age_hours.toFixed(1) + "h (created " + esc(p.created_at) + ")";
+  const quoteNotes = order.filter(w => wins[w].quote_source).map(w => "Quote % source (" + w + "): " + esc(wins[w].quote_source)).join("<br>");
+  return "<main>" +
+    "<div class='brandbar'><div class='brand'>Pool<i>Math</i></div><div class='brand-meta'>LP reality check · Solana</div></div>" +
+    "<div class='lede'>" + esc(report.headline) + "</div>" +
+    "<div class='sub'>Pool <b>" + esc(p.name) + "</b> on " + esc(p.dex) + " · pool <code>" + esc(p.address) + "</code><br>" +
+    "base " + esc(p.base_label) + " <code>" + esc(p.base_mint) + "</code> · quote " + esc(p.quote_label) + " <code>" + esc(p.quote_mint) + "</code><br>" +
+    "pool age " + age + " · generated " + esc(report.generated_at_utc) + " UTC</div>" +
+    balanceBars(report, heroWin) +
+    "<div class='band'>" +
+      "<div class='stat'><span class='lab'>Hypothetical position</span><b>" + usd2(size) + "</b></div>" +
+      "<div class='stat'><span class='lab'>Pool reserve</span><b>" + usd2(p.reserve_usd) + "</b></div>" +
+      "<div class='stat'><span class='lab'>Base price (now)</span><b>" + usd2(p.price_usd) + "</b></div>" +
+      "<div class='stat'><span class='lab'>Pool age</span><b style='font-size:1rem'>" + ageBand + "</b></div>" +
+    "</div>" +
+    "<h2>Verdict per window — LP (incl. mid-scenario fees) vs holding</h2>" +
+    "<div class='table-wrap'><table class='big'><tr><th>Window</th><th>Base % (USD)</th><th>Quote % (USD)</th><th>Pair ratio r</th><th>Hold end</th><th>LP end (net)</th><th>LP vs hold</th></tr>" + verdictRows + "</table></div>" +
+    "<p class='sub'>" + esc(report.coverage_note) + " " + esc(report.pool_source_note) + "<br>" + quoteNotes + "</p>" +
+    "<h2>Impermanent loss by window (constant-product, endpoints only)</h2>" +
+    "<div class='table-wrap'><table class='big'><tr><th>Window</th><th>Pair ratio r</th><th>IL %</th></tr>" + ilRows + "</table></div>" + ilCurve(report) +
+    "<h2>Fee income scenarios — scenarios, not pool facts <span class='h2-note'>The pool's real fee tier is not in the CoinGecko API. These three labelled scenarios apply the formula volume × fee rate × position / (reserve + position) to this pool's actual window volume.</span></h2>" +
+    "<div class='table-wrap'><table class='big'><tr><th>Window</th><th>0.05% fee tier</th><th>0.25% fee tier</th><th>1.00% fee tier</th></tr>" + feeRows + "</table></div>" +
+    "<h2>Risk flags &amp; caveats</h2>" + flags +
+    "<div class='notmodel'><h2>What this does NOT model</h2><ul>" + notModelled + "</ul></div>" +
+    "<h2>Methodology (declared)</h2><ul class='steps'>" + method + "</ul>" +
+    "<h2>Sources &amp; provenance</h2><p class='sub'>Every figure above comes from one of these fetches. Nothing else was used.</p>" +
+    "<div class='table-wrap'><table class='src'>" + sources + "</table></div>" +
+    "<footer>Data from CoinGecko API. Onchain facts read from a public Solana RPC. PoolMath backtests a hypothetical position from fetched pool aggregates only; it is not financial advice, holds no keys, signs nothing, and moves no funds.<br>Built for the Long Tail hackathon (CoinGecko API × Superteam Earn), Trading &amp; Financial Markets track.</footer>" +
+  "</main>";
+}
+
+/* ---- page wiring ---- */
+const $ = id => document.getElementById(id);
+let listedPools = []; // {pool, kind, index, origin, poolsSeen}
+let lastRun = null;
+let heroUser = false; // true once the visitor runs their own test (hero card label)
+let heroWin = "h24"; // headline window for the balance bars (setup panel, step 3)
+function paintReport() {
+  const report = window.__lastReport;
+  if (!report) return;
+  $("result").innerHTML = "<div class='live-lab'><span class='live-pill'>Position tested live in your browser · " + esc(report.generated_at_utc) + " UTC</span></div><div class='rs'>" + renderReport(report) + "</div>";
+  updateHeroExample(report);
+  const res = $("result");
+  if (!REDUCED_MOTION && res.animate) {
+    res.animate([{opacity: 0, transform: "translateY(10px)"}, {opacity: 1, transform: "none"}],
+      {duration: 480, easing: "cubic-bezier(.22,.8,.24,1)"});
+    document.querySelectorAll("#result .bb-fill").forEach(f => {
+      const w = f.style.width; f.style.width = "0%"; void f.offsetWidth; f.style.width = w;
+    });
+  }
+}
+function setStatus(msg, isErr) { const el = $("tool-status"); el.textContent = msg || ""; el.className = "tool-status" + (isErr ? " err" : ""); }
+function showError(msg) {
+  $("result").innerHTML = "<div class='errbox'><b>The backtest could not be completed.</b><br>" + esc(msg) + "<br><button type='button' id='retry-btn'>Try again</button></div>";
+  $("retry-btn").addEventListener("click", () => { if (lastRun) execute(lastRun); });
+}
+async function execute(opts) {
+  lastRun = opts;
+  heroUser = !!opts.user;
+  const btn = $("go-btn");
+  btn.disabled = true;
+  setStatus("Fetching live data — pool aggregates, SOL context and chain facts…");
+  $("result").innerHTML = "<div class='loading'>Running the backtest — fetching the pool's window aggregates and pricing the pair. This takes a few seconds.</div>";
+  try {
+    const report = await runBacktest(opts);
+    window.__lastReport = report;
+    paintReport();
+    setStatus("Done — " + report.pool.name + ": " + report.headline);
+    $("result").scrollIntoView({behavior: "smooth", block: "start"});
+  } catch (e) {
+    setStatus("", false);
+    showError("The public APIs are busy right now — the free keyless limits are shared by everyone. Wait a moment and try again. (" + (e.message || e) + ")");
+  } finally { btn.disabled = false; }
+}
+
+/* ---- trending-pools comparison board ----
+   The h24 window of the same engine (windowResult above, the JS
+   twin of analyze.py's _window_result — same verdict words, same
+   mid-scenario fee rule), computed for the top trending pools from
+   the list aggregates plus the SOL series, so pools can be
+   compared at one position size. No per-pool history fetches. */
+let showcaseAddr = null;
+function boardRowHtml(p, r) {
+  const name = "<span class='pname'>" + esc(p.name || "?") + "</span><span class='btag-slot'></span>" +
+    "<span class='pdex'>" + esc(p.dex || "") + "</span>";
+  if (!r || r.status !== "ok") {
+    return "<td>" + name + "</td><td>" + usd2(p.reserve_usd) + "</td>" +
+      "<td colspan='4' class='bna'>insufficient data — " + esc((r && r.note) || "the h24 inputs for this pool could not be fetched.") + "</td>";
+  }
+  let delta, verdict;
+  if (r.vs_hold_usd === null || r.vs_hold_usd === undefined) {
+    delta = "n/a";
+    verdict = "<span class='bverdict-long'>" + esc(r.verdict) + "</span>";
+  } else {
+    delta = "<span class='" + (r.vs_hold_usd >= 0 ? "bpos" : "bneg") + "'>" + usd2(r.vs_hold_usd) + "</span>";
+    verdict = "<span class='bchip " + (r.verdict.startsWith("LP beats") ? "bchip-good" : "bchip-bad") + "'>" + esc(r.verdict) + "</span>";
+  }
+  return "<td>" + name + "</td><td>" + usd2(p.reserve_usd) + "</td><td>" + usd2(r.lp_net_usd) + "</td><td>" + usd2(r.hold_end_usd) + "</td><td>" + delta + "</td><td>" + verdict + "</td>";
+}
+function applyShowcaseTag() {
+  if (!showcaseAddr) return;
+  document.querySelectorAll("#board-tbody tr").forEach(tr => {
+    if (tr.dataset.addr === showcaseAddr) {
+      const slot = tr.querySelector(".btag-slot");
+      if (slot && !slot.innerHTML) slot.innerHTML = "<span class='btag'>Showcase</span>";
+    }
+  });
+}
+async function buildBoard(trending, origin, size) {
+  const box = $("board-box"), note = $("board-note");
+  const top = trending.slice(0, 6);
+  if (!top.length) {
+    box.innerHTML = "<div class='board-msg'>The trending pool list could not be loaded just now, so the comparison board is unavailable. The position tester above still works — paste any pool address or token mint.</div>";
+    return;
+  }
+  box.innerHTML = "<table><thead><tr><th>Pool pair</th><th>Reserve</th><th>LP end</th><th>Hold end</th><th>LP vs hold</th><th>Verdict</th></tr></thead><tbody id='board-tbody'>" +
+    top.map(p => "<tr class='prow' data-addr='" + esc(p.address || "") + "'><td><span class='pname'>" + esc(p.name || "?") + "</span><span class='btag-slot'></span><span class='pdex'>" + esc(p.dex || "") + "</span></td><td colspan='5' class='bna'>testing this position…</td></tr>").join("") +
+    "</tbody></table>";
+  note.textContent = "Window: h24 · position size " + usd2(size) + " (the showcase size) · verdict on the mid fee scenario (0.25%) — the pool's real fee tier is not in the API, so fees are scenarios, not pool facts · pool list fetched " + nowISO() + " UTC, served by the " + origin + " · SOL's % change for SOL-quoted pools from CoinGecko /coins/markets · rows whose inputs are missing say so instead of estimating.";
+  applyShowcaseTag();
+  let solPcts = {};
+  try { solPcts = await solPctSeries(top); } catch (e) { /* SOL-quoted rows then report insufficient data, as the engine does */ }
+  const rows = box.querySelectorAll("#board-tbody tr");
+  for (let i = 0; i < top.length; i++) {
+    rows[i].innerHTML = boardRowHtml(top[i], windowResult(top[i], "h24", size, solPcts));
+    applyShowcaseTag();
+    await sleep(30); // let each row paint as it lands
+  }
+  rows.forEach((tr, i) => tr.addEventListener("click", () => {
+    const entry = {kind: "trending", index: i + 1};
+    const li = listedPools.findIndex(e => e.kind === entry.kind && e.index === entry.index);
+    if (li >= 0) $("pool-select").value = String(li);
+    $("target-input").value = "";
+    const sz = parseFloat($("size-input").value);
+    execute({listedPool: entry, size: sz > 0 ? sz : size, user: true});
+  }));
+}
+function validAddr(m) { return /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(m); }
+document.addEventListener("DOMContentLoaded", async () => {
+  const params = new URLSearchParams(location.search);
+  S.key = params.get("key") || localStorage.getItem("cg_api_key") || "";
+  if (S.key) $("key-input").value = S.key;
+  $("key-save").addEventListener("click", () => {
+    S.key = $("key-input").value.trim();
+    if (S.key) localStorage.setItem("cg_api_key", S.key); else localStorage.removeItem("cg_api_key");
+    setStatus(S.key ? "API key saved in this browser. Run a backtest to use it." : "API key removed.");
+  });
+  $("key-clear").addEventListener("click", () => { S.key = ""; $("key-input").value = ""; localStorage.removeItem("cg_api_key"); setStatus("API key removed."); });
+  $("tool-form").addEventListener("submit", ev => {
+    ev.preventDefault();
+    const size = parseFloat($("size-input").value);
+    if (!(size > 0)) { setStatus("Position size must be a positive number of USD.", true); return; }
+    const target = $("target-input").value.trim();
+    if (target) {
+      if (!validAddr(target)) { setStatus("That does not look like a Solana pool address or token mint (32–44 base58 characters).", true); return; }
+      execute({target, size, user: true});
+      return;
+    }
+    const sel = $("pool-select");
+    const entry = listedPools[Number(sel.value)];
+    if (entry) execute({listedPool: entry, size, user: true});
+    else setStatus("No pool selected — the trending list could not be loaded; paste a pool address or mint instead.", true);
+  });
+
+  // Populate the picker, then auto-run trending #1 (the Python
+  // engine's --trending 1 behaviour).
+  const {trending, fresh, origin} = await fetchLists();
+  const sel = $("pool-select");
+  sel.innerHTML = "";
+  trending.forEach((p, i) => {
+    listedPools.push({kind: "trending", index: i + 1});
+    const o = document.createElement("option");
+    o.value = String(listedPools.length - 1);
+    o.textContent = (i + 1) + ". " + (p.name || "?") + " · reserve " + usd2(p.reserve_usd) + " · " + (p.dex || "");
+    sel.appendChild(o);
+  });
+  if (!trending.length) {
+    const o = document.createElement("option");
+    o.value = ""; o.textContent = "Trending list unavailable right now — paste a pool address or mint below";
+    sel.appendChild(o);
+  }
+  document.querySelectorAll("#window-ctl button").forEach(b => b.addEventListener("click", () => {
+    heroWin = b.dataset.win;
+    document.querySelectorAll("#window-ctl button").forEach(x => x.classList.toggle("on", x === b));
+    paintReport(); // re-render the balance bars only — no refetch
+  }));
+
+  const qTarget = params.get("target");
+  const qSize = parseFloat(params.get("size"));
+  if (qSize > 0) $("size-input").value = String(qSize);
+  const size = qSize > 0 ? qSize : 10000;
+  buildBoard(trending, origin, size); // comparison board — runs alongside the showcase
+  if (qTarget && validAddr(qTarget)) { $("target-input").value = qTarget; execute({target: qTarget, size}); return; }
+
+  // Showcase: a MAJORS pool — SOL paired with a dollar stablecoin —
+  // the trading-desk example, deliberately unlike a trending-mover
+  // showcase. Largest reserve wins.
+  const USD_MINTS = ["EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v", "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB"];
+  const isMajors = p => { const pair = [p.base_mint, p.quote_mint]; return pair.includes(WSOL) && USD_MINTS.some(m => pair.includes(m)); };
+  const cand = [];
+  trending.forEach((p, i) => { if (isMajors(p)) cand.push({entry: {kind: "trending", index: i + 1}, pool: p}); });
+  fresh.forEach((p, i) => { if (isMajors(p)) cand.push({entry: {kind: "new", index: i + 1}, pool: p}); });
+  if (cand.length) {
+    cand.sort((a, b) => (b.pool.reserve_usd || 0) - (a.pool.reserve_usd || 0));
+    showcaseAddr = cand[0].pool.address; applyShowcaseTag();
+    $("result-sub").textContent = "Showcase: a $" + group(size, 0) + " position in " + (cand[0].pool.name || "a majors pool") + " — the largest majors pair (SOL / dollar stablecoin) in the live pool lists, backtested in your browser on load. Set up your own position above.";
+    execute({listedPool: cand[0].entry, size});
+    return;
+  }
+  // No majors pair in the lists right now: resolve SOL's pools via
+  // the disclosed GeckoTerminal fallback and take the largest
+  // SOL/stablecoin pair.
+  try {
+    const gtPools = (await gt("/networks/solana/tokens/" + WSOL + "/pools")).data.map(normalizePool).filter(isMajors);
+    if (gtPools.length) {
+      gtPools.sort((a, b) => (b.reserve_usd || 0) - (a.reserve_usd || 0));
+      showcaseAddr = gtPools[0].address; applyShowcaseTag();
+      $("result-sub").textContent = "Showcase: a $" + group(size, 0) + " position in " + (gtPools[0].name || "a majors pool") + " — the largest SOL / dollar-stablecoin pool, fetched live in your browser on load. Set up your own position above.";
+      execute({preResolved: {pool: gtPools[0],
+        coverage: "Showcase pool: the largest SOL / dollar-stablecoin pair among SOL's pools, served by the GeckoTerminal public API (CoinGecko's onchain data product) — the disclosed keyless route; no majors pair was present in the CoinGecko trending/new lists at load time.",
+        sourceNote: "Pool data served by the GeckoTerminal public API."}, size});
+      return;
+    }
+  } catch (e) { /* fall through to the trending default below */ }
+  if (listedPools.length) {
+    showcaseAddr = trending.length ? trending[0].address : null; applyShowcaseTag();
+    execute({listedPool: listedPools[0], size});
+  }
+});
+</script>
+</body>
+</html>

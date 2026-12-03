@@ -1,0 +1,206 @@
+{
+  "pool": {
+    "address": "3xwCGDWimy9xYBiWBbjwfhsSMsVbVdGMFeapBBbve391",
+    "name": "Warren / BRK.Bx",
+    "dex": "raydium",
+    "created_at": "2026-12-01T23:17:45Z",
+    "age_hours": 25.31703353111111,
+    "base_mint": "F48FcVZSX7yj17mN8ig4GQKY6gM4QK3gzRgxTrTegam4",
+    "quote_mint": "Xs6B6zawENwAbWVi7w92rjazLuAr5Az59qgWKcNb45x",
+    "base_label": "Warren",
+    "quote_label": "BRK.Bx",
+    "price_usd": 0.05061110368413542,
+    "reserve_usd": 119016.8538,
+    "fdv_usd": 1062833.17728
+  },
+  "position_size_usd": 10000.0,
+  "generated_at_utc": "2026-12-03T00:36:46Z",
+  "headline": "Over 24h, a $10,000 LP position in Warren / BRK.Bx would have ended at $12,939 vs $11,686 holding — LP beats holding by $1,254 (IL -1.05%, mid-scenario fees $1,376).",
+  "windows": {
+    "h1": {
+      "window": "h1",
+      "window_hours": 1,
+      "base_pct_usd": 25.242,
+      "volume_usd": 39817.5619737832,
+      "reserve_usd": 119016.8538,
+      "status": "ok",
+      "quote_source": "unknown quote token — pair ratio proxied by the base token's USD change alone; quote side held at 0% USD change",
+      "quote_is_proxy": true,
+      "quote_pct_usd": 0.0,
+      "pair_ratio_r": 1.25242,
+      "il_pct": -0.6299249389454586,
+      "hold_end_usd": 11262.1,
+      "hold_return_pct": 12.621000000000002,
+      "lp_end_before_fees_usd": 11191.157223451024,
+      "fee_scenarios_usd": {
+        "0.05%": 1.5431147482292429,
+        "0.25%": 7.715573741146215,
+        "1.00%": 30.86229496458486
+      },
+      "fee_mid_usd": 7.715573741146215,
+      "lp_net_usd": 11198.87279719217,
+      "lp_net_return_pct": 11.988727971921707,
+      "vs_hold_usd": -63.2272028078296,
+      "vs_hold_pct_of_hold": -0.5614157466887134,
+      "verdict": "holding beats LP"
+    },
+    "h6": {
+      "window": "h6",
+      "window_hours": 6,
+      "base_pct_usd": -7.149,
+      "volume_usd": 559441.456218046,
+      "reserve_usd": 119016.8538,
+      "status": "ok",
+      "quote_source": "unknown quote token — pair ratio proxied by the base token's USD change alone; quote side held at 0% USD change",
+      "quote_is_proxy": true,
+      "quote_pct_usd": 0.0,
+      "pair_ratio_r": 0.92851,
+      "il_pct": -0.06873312436488366,
+      "hold_end_usd": 9642.55,
+      "hold_return_pct": -3.574500000000007,
+      "lp_end_before_fees_usd": 9635.922374116553,
+      "fee_scenarios_usd": {
+        "0.05%": 21.680944765762302,
+        "0.25%": 108.40472382881151,
+        "1.00%": 433.61889531524605
+      },
+      "fee_mid_usd": 108.40472382881151,
+      "lp_net_usd": 9744.327097945365,
+      "lp_net_return_pct": -2.556729020546354,
+      "vs_hold_usd": 101.77709794536531,
+      "vs_hold_pct_of_hold": 1.055499820538813,
+      "verdict": "LP beats holding"
+    },
+    "h24": {
+      "window": "h24",
+      "window_hours": 24,
+      "base_pct_usd": 33.711,
+      "volume_usd": 7100631.44990467,
+      "reserve_usd": 119016.8538,
+      "status": "ok",
+      "quote_source": "unknown quote token — pair ratio proxied by the base token's USD change alone; quote side held at 0% USD change",
+      "quote_is_proxy": true,
+      "quote_pct_usd": 0.0,
+      "pair_ratio_r": 1.33711,
+      "il_pct": -1.0457593672980936,
+      "hold_end_usd": 11685.55,
+      "hold_return_pct": 16.855499999999996,
+      "lp_end_before_fees_usd": 11563.347266254697,
+      "fee_scenarios_usd": {
+        "0.05%": 275.1823207885678,
+        "0.25%": 1375.9116039428388,
+        "1.00%": 5503.646415771355
+      },
+      "fee_mid_usd": 1375.9116039428388,
+      "lp_net_usd": 12939.258870197536,
+      "lp_net_return_pct": 29.392588701975363,
+      "vs_hold_usd": 1253.7088701975372,
+      "vs_hold_pct_of_hold": 10.728710845424796,
+      "verdict": "LP beats holding"
+    }
+  },
+  "flags": [
+    {
+      "kind": "flag",
+      "title": "Position is large relative to this pool",
+      "detail": "A $10,000 position is 8.4% of the pool's current reserve. The fee-share formula assumes the position joins at the current reserve; a position this size would itself move the price on entry.",
+      "evidence": [
+        [
+          "position / reserve",
+          "8.4%"
+        ]
+      ]
+    },
+    {
+      "kind": "caveat",
+      "title": "Single-pool, endpoint-only backtest",
+      "detail": "All figures come from this one pool's CoinGecko aggregates (price_change_percentage and volume_usd per window). Volume in other pools of the same pair earns this position nothing and is excluded; the price path inside each window is not observable keyless, so only window endpoints are modelled.",
+      "evidence": [
+        [
+          "reference pool",
+          "3xwCGDWimy9xYBiWBbjwfhsSMsVbVdGMFeapBBbve391"
+        ],
+        [
+          "dex",
+          "raydium"
+        ]
+      ]
+    },
+    {
+      "kind": "caveat",
+      "title": "Quote-token proxy in use",
+      "detail": "The quote token is neither wrapped SOL nor a known stablecoin, and its USD % change is not in the fetched data. The pair ratio is proxied by the base token's USD change alone and the quote side is held at 0% USD change. Treat the IL and hold figures as approximations.",
+      "evidence": [
+        [
+          "quote mint",
+          "Xs6B6zawENwAbWVi7w92rjazLuAr5Az59qgWKcNb45x"
+        ]
+      ]
+    },
+    {
+      "kind": "onchain",
+      "title": "Base-token mint facts (Solana RPC)",
+      "detail": "mint authority: none (revoked); freeze authority: none (revoked).",
+      "evidence": [
+        [
+          "decimals",
+          "6"
+        ],
+        [
+          "total supply",
+          "20,999,801.72"
+        ],
+        [
+          "holder concentration",
+          "unavailable — public RPC rate-limits getTokenLargestAccounts"
+        ]
+      ]
+    }
+  ],
+  "coverage_note": "Keyless mode: pool not present in CoinGecko's trending/new pool lists, so it was fetched from the GeckoTerminal public API (CoinGecko's onchain data product).",
+  "pool_source_note": "Pool data served by the GeckoTerminal public API.",
+  "method": [
+    "Position: hypothetical, split 50/50 by value between base and quote token at window start, in the pool shown (the largest pool for the token when several are listed).",
+    "Pair ratio r = (1 + base USD % change/100) / (1 + quote USD % change/100), from CoinGecko pool aggregates plus SOL's % change from /coins/markets when the quote is wrapped SOL; 0% when the quote is USDC/USDT; proxied by the base USD change alone when the quote is neither (declared on this page).",
+    "Impermanent loss (constant product): IL% = (2*sqrt(r)/(1+r) - 1) * 100. Hold end = size/2*(base factor) + size/2*(quote factor); LP end before fees = hold end * (1 + IL/100).",
+    "Fee income = window volume (this pool only) * fee scenario * size / (reserve + size) — the position's share of the pool. Three scenarios are shown because the pool's real fee tier is not in the API; the verdict uses the mid scenario (0.25%).",
+    "Verdict per window: LP end incl. mid-scenario fees vs simply holding the same two tokens, in USD and %."
+  ],
+  "not_modelled": [
+    "Concentrated-liquidity ranges: this is a constant-product (full-range) model. A concentrated position (e.g. Raydium CLMM / Orca Whirlpool in-range) would earn more fees and suffer different, often larger, impermanent loss.",
+    "The fee this DEX actually charges on this pool: the real fee tier is not in the CoinGecko API, so fees are shown as three labelled scenarios (0.05% / 0.25% / 1.00%), not as pool facts.",
+    "The price path inside the window: keyless data exposes only window endpoints (pool aggregates). OHLCV — which would show the path — requires an API key, so intra-window swings, and any rebalancing along them, are invisible here.",
+    "Gas / transaction costs of entering and exiting the position, and any token transfer fees or taxes the base token itself may charge.",
+    "MEV, failed-exit risk, and the possibility that the pool's quoted reserve cannot actually be exited at the quoted price (especially in thin pools)."
+  ],
+  "sources": [
+    {
+      "kind": "coingecko_api",
+      "url": "https://api.coingecko.com/api/v3/onchain/networks/solana/new_pools?page=1",
+      "http_status": 200,
+      "fetched_at_utc": "2026-12-03T00:36:33Z",
+      "from_cache": false
+    },
+    {
+      "kind": "geckoterminal_public",
+      "url": "https://api.geckoterminal.com/api/v2/networks/solana/pools/3xwCGDWimy9xYBiWBbjwfhsSMsVbVdGMFeapBBbve391",
+      "http_status": 200,
+      "fetched_at_utc": "2026-12-03T00:36:35Z",
+      "from_cache": false
+    },
+    {
+      "kind": "solana_rpc",
+      "url": "https://api.mainnet-beta.solana.com",
+      "method": "getAccountInfo",
+      "fetched_at_utc": "2026-12-03T00:36:36Z",
+      "from_cache": false
+    },
+    {
+      "kind": "solana_rpc",
+      "url": "https://api.mainnet-beta.solana.com",
+      "method": "getTokenSupply",
+      "fetched_at_utc": "2026-12-03T00:36:36Z",
+      "from_cache": false
+    }
+  ]
+}

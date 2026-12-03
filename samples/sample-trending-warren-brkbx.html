@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PoolMath — LP reality check: Warren / BRK.Bx</title>
+<style>
+  :root {
+    --paper: #faf9f6;
+    --ink: #131a24;
+    --body: #3d4654;
+    --muted: #6f7785;
+    --line: #e5e0d4;
+    --line-strong: #c8c1ae;
+    --accent: #0a6c5f;
+    --good: #166534;
+    --good-bg: #e2f2e6;
+    --bad: #8a5a0b;
+    --bad-bg: #f7ecd2;
+    --il: #b45309;
+  }
+  * { box-sizing: border-box; }
+  body { background: var(--paper); color: var(--ink);
+    font-family: "Inter", "SF Pro Text", -apple-system,
+    "Segoe UI", Roboto, "Noto Sans", "Helvetica Neue", Arial,
+    sans-serif; margin: 0; padding: 44px 24px 72px;
+    font-variant-numeric: tabular-nums; line-height: 1.55;
+    -webkit-font-smoothing: antialiased; }
+  main { max-width: 940px; margin: 0 auto; }
+  .brandbar { display: flex; justify-content: space-between;
+    align-items: baseline; gap: 16px; padding-bottom: 12px;
+    border-bottom: 1px solid var(--line-strong); }
+  .brand { font-size: .78rem; font-weight: 800;
+    letter-spacing: .22em; text-transform: uppercase; }
+  .brand i { color: var(--accent); font-style: normal; }
+  .brand-meta { color: var(--muted); font-size: .78rem;
+    letter-spacing: .04em; white-space: nowrap; }
+  .lede { font-size: 1.92rem; font-weight: 680; letter-spacing: -.021em;
+    line-height: 1.24; margin: 30px 0 14px; max-width: 24em; }
+  .sub { color: var(--muted); font-size: .88rem; line-height: 1.65; }
+  .sub b { color: var(--body); font-weight: 600; }
+  code { font-size: .84em; color: var(--body);
+    font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    word-break: break-all; }
+  h2 { font-size: .8rem; font-weight: 700; letter-spacing: .15em;
+    text-transform: uppercase; color: var(--ink);
+    margin: 48px 0 6px; }
+  h2 .h2-note { display: block; margin-top: 6px; font-size: .9rem;
+    font-weight: 400; letter-spacing: 0; text-transform: none;
+    color: var(--muted); line-height: 1.55; }
+  .vband { display: grid; grid-template-columns: 1fr 1fr 1.35fr;
+    border-top: 2px solid var(--ink); border-bottom: 1px solid var(--line);
+    margin: 26px 0 4px; }
+  .vband .vcell { padding: 18px 20px 16px 0; }
+  .vband .vcell + .vcell { border-left: 1px solid var(--line);
+    padding-left: 20px; }
+  .vband .lab { display: block; color: var(--muted);
+    font-size: .7rem; font-weight: 650; text-transform: uppercase;
+    letter-spacing: .11em; margin-bottom: 7px; }
+  .vband b { font-size: 1.55rem; font-weight: 700;
+    letter-spacing: -.015em; font-variant-numeric: tabular-nums; }
+  .vband .vhero b { font-size: 2.05rem; font-weight: 800;
+    letter-spacing: -.02em; }
+  .delta-pos { color: var(--good); }
+  .delta-neg { color: #b3402e; }
+  .vband .vpct { color: var(--muted); font-size: .88rem;
+    margin-left: 8px; }
+  .vband .chip { margin-left: 10px; vertical-align: 4px; }
+  .band { display: grid; grid-template-columns: repeat(4, 1fr);
+    border-bottom: 1px solid var(--line); }
+  .band .stat { padding: 15px 18px 14px 0; }
+  .band .stat + .stat { border-left: 1px solid var(--line);
+    padding-left: 18px; }
+  .band b { display: block; font-size: 1.18rem; font-weight: 680;
+    margin-top: 5px; letter-spacing: -.01em;
+    font-variant-numeric: tabular-nums; }
+  .band .lab { color: var(--muted); font-size: .7rem; font-weight: 650;
+    text-transform: uppercase; letter-spacing: .11em; }
+  table.big { border-collapse: collapse; width: 100%;
+    font-size: .93rem; font-variant-numeric: tabular-nums; }
+  table.big th, table.big td { border: 0;
+    border-bottom: 1px solid var(--line); padding: 11px 10px;
+    text-align: right; vertical-align: top; }
+  table.big th { color: var(--muted); font-weight: 650;
+    font-size: .7rem; text-transform: uppercase;
+    letter-spacing: .11em; border-bottom: 1px solid var(--line-strong);
+    white-space: nowrap; padding-top: 14px; }
+  table.big td:first-child, table.big th:first-child {
+    text-align: left; padding-left: 0; }
+  table.big td:last-child, table.big th:last-child {
+    padding-right: 0; }
+  td.win { font-weight: 700; color: var(--ink); }
+  .vs-usd { display: block; font-size: 1.16rem; font-weight: 750;
+    letter-spacing: -.01em; line-height: 1.25; }
+  td.good .vs-usd { color: var(--good); }
+  td.bad .vs-usd { color: #b3402e; }
+  .vs-pct { color: var(--muted); font-size: .84rem; }
+  table.big tr.summary-row td { border-top: 2px solid var(--ink);
+    border-bottom: 0; padding-top: 14px; }
+  table.big tr.summary-row .vs-usd { font-size: 1.3rem; }
+  td.il { color: var(--il); font-weight: 700; }
+  td.mid { font-weight: 600; }
+  td.na { color: var(--muted); text-align: left; }
+  .chip { display: inline-block; padding: 3px 10px;
+    border-radius: 999px; font-size: .76rem; font-weight: 650;
+    line-height: 1.45; white-space: nowrap; }
+  .chip-good { background: var(--good-bg); color: var(--good); }
+  .chip-bad { background: var(--bad-bg); color: var(--bad); }
+  .note { padding: 18px 0 14px; border-top: 1px solid var(--line); }
+  .note-head { display: flex; align-items: center; gap: 12px;
+    margin-bottom: 7px; }
+  .note h3 { margin: 0; font-size: 1rem; font-weight: 650; }
+  .tag { flex: none; font-size: .66rem; font-weight: 750;
+    letter-spacing: .13em; text-transform: uppercase;
+    padding: 3px 8px; border-radius: 5px; color: var(--muted);
+    border: 1px solid var(--line-strong); }
+  .kind-flag .tag { color: var(--bad); border-color: #e3cf9e;
+    background: #fdf6e0; }
+  .kind-caveat .tag { color: var(--il); border-color: #ecc9a3;
+    background: #fdf1e2; }
+  .kind-onchain .tag { color: var(--accent); border-color: #bcdcd5;
+    background: #e9f4f1; }
+  .note p { margin: 0 0 10px; line-height: 1.62; color: var(--body);
+    font-size: .95rem; max-width: 62em; }
+  .notmodel { background: #fdf6e0; border: 1px solid #ecdcab;
+    border-radius: 12px; padding: 6px 24px 14px; margin: 36px 0 0; }
+  .notmodel h2 { color: var(--bad); }
+  .notmodel ul { color: #57430d; }
+  table.ev, table.src { border-collapse: collapse; width: 100%;
+    font-size: .87rem; font-variant-numeric: tabular-nums; }
+  table.ev td, table.src td { border: 0;
+    border-top: 1px solid var(--line); padding: 7px 8px;
+    vertical-align: top; line-height: 1.5; }
+  table.ev td:first-child { color: var(--muted); width: 42%;
+    padding-left: 0; }
+  table.ev td:last-child, table.src td:last-child {
+    padding-right: 0; }
+  table.src td:first-child { color: var(--muted); padding-left: 0;
+    white-space: nowrap; }
+  td.url { word-break: break-all; color: var(--accent);
+    font-size: .8rem; }
+  ul { line-height: 1.65; color: var(--body); padding-left: 1.2rem;
+    margin: 8px 0; }
+  li { margin: 5px 0; }
+  ul.steps { list-style: none; padding-left: 0; margin: 4px 0; }
+  ul.steps li { display: flex; gap: 18px; align-items: baseline;
+    padding: 12px 0; margin: 0; border-top: 1px solid var(--line); }
+  ul.steps li:first-child { border-top: 0; }
+  .step-no { flex: none; width: 2.2em; font-size: 1.3rem;
+    font-weight: 800; letter-spacing: -.01em; color: var(--accent);
+    font-variant-numeric: tabular-nums; line-height: 1; }
+  .step-tx { line-height: 1.6; }
+  footer { margin-top: 48px; color: var(--muted); font-size: .85rem;
+    border-top: 1px solid var(--line-strong); padding-top: 16px;
+    line-height: 1.65; }
+  a { color: var(--accent); }
+  @media (max-width: 720px) {
+    body { padding: 28px 15px 52px; }
+    .lede { font-size: 1.5rem; }
+    .vband { grid-template-columns: 1fr 1fr; }
+    .vband .vhero { grid-column: 1 / -1; border-left: 0;
+      padding-left: 0; border-top: 1px solid var(--line); }
+    .band { grid-template-columns: repeat(2, 1fr); }
+    .band .stat:nth-child(odd) { border-left: 0; padding-left: 0; }
+    .brand-meta { display: none; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <div class="brandbar">
+    <div class="brand">Pool<i>Math</i></div>
+    <div class="brand-meta">LP reality check · Solana</div>
+  </div>
+
+  <div class="lede">Over 24h, a $10,000 LP position in Warren / BRK.Bx would have ended at $12,939 vs $11,686 holding — LP beats holding by $1,254 (IL -1.05%, mid-scenario fees $1,376).</div>
+  <div class="sub">Pool <b>Warren / BRK.Bx</b> on raydium ·
+    pool <code>3xwCGDWimy9xYBiWBbjwfhsSMsVbVdGMFeapBBbve391</code><br>
+    base Warren <code>F48FcVZSX7yj17mN8ig4GQKY6gM4QK3gzRgxTrTegam4</code> ·
+    quote BRK.Bx <code>Xs6B6zawENwAbWVi7w92rjazLuAr5Az59qgWKcNb45x</code><br>
+    pool age 25.3h (created 2026-12-01T23:17:45Z) · generated 2026-12-03T00:36:46Z UTC</div>
+  
+  <div class="vband">
+    <div class="vcell">
+      <span class="lab">LP end · 24h (net of mid fees)</span>
+      <b>$12,939.26</b>
+    </div>
+    <div class="vcell">
+      <span class="lab">Hold end · 24h</span>
+      <b>$11,685.55</b>
+    </div>
+    <div class="vcell vhero">
+      <span class="lab">LP vs hold · 24h</span>
+      <b class="delta-pos">$1,253.71</b>
+      <span class="vpct">+10.73% vs hold</span>
+      <span class="chip chip-good">LP beats holding</span>
+    </div>
+  </div>
+  <div class="band">
+    <div class="stat"><span class="lab">Hypothetical position</span>
+      <b>$10,000.00</b></div>
+    <div class="stat"><span class="lab">Pool reserve</span>
+      <b>$119,016.85</b></div>
+    <div class="stat"><span class="lab">Base price (now)</span>
+      <b>$0.05</b></div>
+    <div class="stat"><span class="lab">Pool age</span>
+      <b style="font-size:1rem">25.3h (created 2026-12-01T23:17:45Z)</b></div>
+  </div>
+
+  <h2>Verdict per window — LP (incl. mid-scenario fees) vs holding</h2>
+  <div class="table-wrap"><table class="big">
+    <tr><th>Window</th><th>Base % (USD)</th><th>Quote % (USD)</th>
+      <th>Pair ratio r</th><th>Hold end</th><th>LP end (net)</th>
+      <th>LP vs hold</th></tr>
+    
+        <tr>
+          <td class="win">h1</td>
+          <td>+25.24%</td>
+          <td>+0.00%</td>
+          <td>1.2524</td>
+          <td>$11,262.10</td>
+          <td>$11,198.87</td>
+          <td class="vcell-out"><span class="vs-usd">$-63.23</span>
+            <span class="vs-pct">(-0.56% vs hold)</span><br>
+            <span class="chip chip-bad">holding beats LP</span></td>
+        </tr>
+        <tr>
+          <td class="win">h6</td>
+          <td>-7.15%</td>
+          <td>+0.00%</td>
+          <td>0.9285</td>
+          <td>$9,642.55</td>
+          <td>$9,744.33</td>
+          <td class="vcell-out"><span class="vs-usd">$101.78</span>
+            <span class="vs-pct">(+1.06% vs hold)</span><br>
+            <span class="chip chip-good">LP beats holding</span></td>
+        </tr>
+        <tr class="summary-row">
+          <td class="win">h24</td>
+          <td>+33.71%</td>
+          <td>+0.00%</td>
+          <td>1.3371</td>
+          <td>$11,685.55</td>
+          <td>$12,939.26</td>
+          <td class="vcell-out"><span class="vs-usd">$1,253.71</span>
+            <span class="vs-pct">(+10.73% vs hold)</span><br>
+            <span class="chip chip-good">LP beats holding</span></td>
+        </tr>
+  </table></div>
+  <p class="sub">Keyless mode: pool not present in CoinGecko&#x27;s trending/new pool lists, so it was fetched from the GeckoTerminal public API (CoinGecko&#x27;s onchain data product).
+  Pool data served by the GeckoTerminal public API.<br>Quote % source (h1): unknown quote token — pair ratio proxied by the base token&#x27;s USD change alone; quote side held at 0% USD change<br>Quote % source (h6): unknown quote token — pair ratio proxied by the base token&#x27;s USD change alone; quote side held at 0% USD change<br>Quote % source (h24): unknown quote token — pair ratio proxied by the base token&#x27;s USD change alone; quote side held at 0% USD change</p>
+
+  <h2>Impermanent loss by window (constant-product, endpoints only)</h2>
+  <div class="table-wrap"><table class="big">
+    <tr><th>Window</th><th>Pair ratio r</th><th>IL %</th></tr>
+    
+        <tr><td class="win">h1</td><td>1.2524</td>
+          <td class="il">-0.63%</td></tr>
+        <tr><td class="win">h6</td><td>0.9285</td>
+          <td class="il">-0.07%</td></tr>
+        <tr><td class="win">h24</td><td>1.3371</td>
+          <td class="il">-1.05%</td></tr>
+  </table></div>
+
+  <h2>Fee income scenarios — scenarios, not pool facts
+    <span class="h2-note">The pool's real fee tier is not in the
+    CoinGecko API. These three labelled scenarios apply the formula
+    volume × fee rate × position / (reserve + position) to this
+    pool's actual window volume.</span></h2>
+  <div class="table-wrap"><table class="big">
+    <tr><th>Window</th><th>0.05% fee tier</th><th>0.25% fee tier</th>
+      <th>1.00% fee tier</th></tr>
+    
+        <tr><td class="win">h1</td>
+          <td>$1.54</td>
+          <td class="mid">$7.72 (mid — used in verdict)</td>
+          <td>$30.86</td></tr>
+        <tr><td class="win">h6</td>
+          <td>$21.68</td>
+          <td class="mid">$108.40 (mid — used in verdict)</td>
+          <td>$433.62</td></tr>
+        <tr><td class="win">h24</td>
+          <td>$275.18</td>
+          <td class="mid">$1,375.91 (mid — used in verdict)</td>
+          <td>$5,503.65</td></tr>
+  </table></div>
+
+  <h2>Risk flags &amp; caveats</h2>
+  
+      <section class="note kind-flag">
+        <div class="note-head">
+          <span class="tag">flag</span>
+          <h3>Position is large relative to this pool</h3>
+        </div>
+        <p>A $10,000 position is 8.4% of the pool&#x27;s current reserve. The fee-share formula assumes the position joins at the current reserve; a position this size would itself move the price on entry.</p>
+        <table class='ev'><tr><td>position / reserve</td><td>8.4%</td></tr></table>
+      </section>
+      <section class="note kind-caveat">
+        <div class="note-head">
+          <span class="tag">caveat</span>
+          <h3>Single-pool, endpoint-only backtest</h3>
+        </div>
+        <p>All figures come from this one pool&#x27;s CoinGecko aggregates (price_change_percentage and volume_usd per window). Volume in other pools of the same pair earns this position nothing and is excluded; the price path inside each window is not observable keyless, so only window endpoints are modelled.</p>
+        <table class='ev'><tr><td>reference pool</td><td>3xwCGDWimy9xYBiWBbjwfhsSMsVbVdGMFeapBBbve391</td></tr><tr><td>dex</td><td>raydium</td></tr></table>
+      </section>
+      <section class="note kind-caveat">
+        <div class="note-head">
+          <span class="tag">caveat</span>
+          <h3>Quote-token proxy in use</h3>
+        </div>
+        <p>The quote token is neither wrapped SOL nor a known stablecoin, and its USD % change is not in the fetched data. The pair ratio is proxied by the base token&#x27;s USD change alone and the quote side is held at 0% USD change. Treat the IL and hold figures as approximations.</p>
+        <table class='ev'><tr><td>quote mint</td><td>Xs6B6zawENwAbWVi7w92rjazLuAr5Az59qgWKcNb45x</td></tr></table>
+      </section>
+      <section class="note kind-onchain">
+        <div class="note-head">
+          <span class="tag">onchain</span>
+          <h3>Base-token mint facts (Solana RPC)</h3>
+        </div>
+        <p>mint authority: none (revoked); freeze authority: none (revoked).</p>
+        <table class='ev'><tr><td>decimals</td><td>6</td></tr><tr><td>total supply</td><td>20,999,801.72</td></tr><tr><td>holder concentration</td><td>unavailable — public RPC rate-limits getTokenLargestAccounts</td></tr></table>
+      </section>
+
+  <div class="notmodel">
+    <h2>What this does NOT model</h2>
+    <ul><li>Concentrated-liquidity ranges: this is a constant-product (full-range) model. A concentrated position (e.g. Raydium CLMM / Orca Whirlpool in-range) would earn more fees and suffer different, often larger, impermanent loss.</li><li>The fee this DEX actually charges on this pool: the real fee tier is not in the CoinGecko API, so fees are shown as three labelled scenarios (0.05% / 0.25% / 1.00%), not as pool facts.</li><li>The price path inside the window: keyless data exposes only window endpoints (pool aggregates). OHLCV — which would show the path — requires an API key, so intra-window swings, and any rebalancing along them, are invisible here.</li><li>Gas / transaction costs of entering and exiting the position, and any token transfer fees or taxes the base token itself may charge.</li><li>MEV, failed-exit risk, and the possibility that the pool&#x27;s quoted reserve cannot actually be exited at the quoted price (especially in thin pools).</li></ul>
+  </div>
+
+  <h2>Methodology (declared)</h2>
+  <ul class="steps"><li><span class='step-no'>01</span><span class='step-tx'>Position: hypothetical, split 50/50 by value between base and quote token at window start, in the pool shown (the largest pool for the token when several are listed).</span></li><li><span class='step-no'>02</span><span class='step-tx'>Pair ratio r = (1 + base USD % change/100) / (1 + quote USD % change/100), from CoinGecko pool aggregates plus SOL&#x27;s % change from /coins/markets when the quote is wrapped SOL; 0% when the quote is USDC/USDT; proxied by the base USD change alone when the quote is neither (declared on this page).</span></li><li><span class='step-no'>03</span><span class='step-tx'>Impermanent loss (constant product): IL% = (2*sqrt(r)/(1+r) - 1) * 100. Hold end = size/2*(base factor) + size/2*(quote factor); LP end before fees = hold end * (1 + IL/100).</span></li><li><span class='step-no'>04</span><span class='step-tx'>Fee income = window volume (this pool only) * fee scenario * size / (reserve + size) — the position&#x27;s share of the pool. Three scenarios are shown because the pool&#x27;s real fee tier is not in the API; the verdict uses the mid scenario (0.25%).</span></li><li><span class='step-no'>05</span><span class='step-tx'>Verdict per window: LP end incl. mid-scenario fees vs simply holding the same two tokens, in USD and %.</span></li></ul>
+
+  <h2>Sources &amp; provenance</h2>
+  <p class="sub">Every figure above comes from one of these fetches.
+  Nothing else was used.</p>
+  <div class="table-wrap"><table class="src"><tr><td>coingecko_api</td><td class='url'>https://api.coingecko.com/api/v3/onchain/networks/solana/new_pools?page=1</td><td>2026-12-03T00:36:33Z</td></tr><tr><td>geckoterminal_public</td><td class='url'>https://api.geckoterminal.com/api/v2/networks/solana/pools/3xwCGDWimy9xYBiWBbjwfhsSMsVbVdGMFeapBBbve391</td><td>2026-12-03T00:36:35Z</td></tr><tr><td>solana_rpc</td><td class='url'>https://api.mainnet-beta.solana.com :: getAccountInfo</td><td>2026-12-03T00:36:36Z</td></tr><tr><td>solana_rpc</td><td class='url'>https://api.mainnet-beta.solana.com :: getTokenSupply</td><td>2026-12-03T00:36:36Z</td></tr></table></div>
+
+  <footer>
+    Data from CoinGecko API. Onchain facts read from a public Solana
+    RPC. PoolMath backtests a hypothetical position from fetched pool
+    aggregates only; it is not financial advice, holds no keys, signs
+    nothing, and moves no funds.<br>
+    Built for the Long Tail hackathon (CoinGecko API × Superteam
+    Earn), Trading &amp; Financial Markets track.
+  </footer>
+</main>
+</body>
+</html>
